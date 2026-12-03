@@ -58,7 +58,8 @@ echo json_encode($app_dropdowns_style['sales_stage_dom_style']);
         # rc100 (the owner's stage list, 2026-10-17): the three stages Sugar and
         # PF have no style for are styled, append-only; nothing else is touched.
         # rc125 adds On Hold: Sugar styles On Hold for quotes only, not as a sales stage.
-        bench = {"Estimating", "Negotiation/Revision", "Verbal commit/PO Pending", "On Hold"}
+        # rc135 adds Priced, one of this package's stages since then.
+        bench = {"Estimating", "Priced", "Negotiation/Revision", "Verbal commit/PO Pending", "On Hold"}
         self.assertEqual(set(styles) - bench, {"Customer Stage", "applyFormatting"},
                          "this package styles a stage key it does not own; PF and Sugar own the rest")
         self.assertEqual(styles["Customer Stage"], {"backgroundColor": "#123456"})

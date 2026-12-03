@@ -213,11 +213,17 @@ class TheRegistrationRegistersNothing(unittest.TestCase):
                ["before_save", None, "Sugarcrm\\Sugarcrm\\custom\\BenchDogs\\BdAccountOwner", "beforeSave"],
                ["before_save", None, "Sugarcrm\\Sugarcrm\\custom\\BenchDogs\\BdDefaultOwner", "beforeSave"],
                ["before_save", None, "Sugarcrm\\Sugarcrm\\custom\\BenchDogs\\BdAccountOwner", "beforeSave"],
-               ["before_save", None, "Sugarcrm\\Sugarcrm\\custom\\BenchDogs\\BdAdmRules", "beforeSave"]]
+               ["before_save", None, "Sugarcrm\\Sugarcrm\\custom\\BenchDogs\\BdAdmRules", "beforeSave"],
+               ["after_save", None, "Sugarcrm\\Sugarcrm\\custom\\BenchDogs\\BdOpportunityStage", "afterSave"]]
 
     #: rc121: BdAccountOwner names the Opportunities module as a key (which field holds its account), so the bare
     #: word is not held against it; what it may read is held instead: Accounts only (users through BdDefaultOwner).
     NAMES_THE_MODULE = {"Sugarcrm\\Sugarcrm\\custom\\BenchDogs\\BdAccountOwner"}
+
+    #: rc135 (the customer's rule, 2026-12-03): an Opportunity's sales stage follows its primary quote's stage.
+    #: after_save on Quotes, it reads the one Opportunity the quote is linked to, by id, and saves that one record:
+    #: it creates none, which is what the ruling above forbids. Held below to exactly that.
+    MOVES_AN_EXISTING_OPPORTUNITY = {"Sugarcrm\\Sugarcrm\\custom\\BenchDogs\\BdOpportunityStage"}
 
     def test_no_shipped_fragment_registers_a_hook(self):
         """Every Extension fragment this package ships, INCLUDED into a harness
@@ -256,16 +262,27 @@ class TheRegistrationRegistersNothing(unittest.TestCase):
 
     def test_the_one_allowed_hook_creates_and_saves_nothing(self):
         """The allowed hook's class, code only: it may set fields on the bean
-        it is handed (before_save), and must never create or save a record."""
+        it is handed (before_save), and must never create or save a record.
+        rc135: the stage hook may save the one existing Opportunity it read by
+        id, and nothing else; it creates nothing either."""
         # rc86: the class is registered with no file; Sugar's PSR-4 rule for custom/ names its path.
         # rc99: every allowed hook's class, not only the first.
         classes = sorted({entry[2] for entry in self.ALLOWED})
-        self.assertEqual(len(classes), 3, classes)
+        self.assertEqual(len(classes), 4, classes)
         for name in classes:
             cls = name.removeprefix("Sugarcrm\\Sugarcrm\\custom\\").replace("\\", "/")
             body = (PACKAGE / "custom/src" / f"{cls}.php").read_text(encoding="utf-8")
             code = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
             code = re.sub(r"(?m)(^|\s)//[^\n]*", r"\1", code)
+            if name in self.MOVES_AN_EXISTING_OPPORTUNITY:
+                with self.subTest(cls=cls, reads="one Opportunity, by id, and saves that one"):
+                    self.assertEqual(re.findall(r"(?:BeanFactory|SugarQuery)\b[^;]*?::(\w+)\(", code)
+                                     + re.findall(r"new\s+(SugarQuery)\b", code), ["retrieveBean"])
+                    self.assertEqual(re.findall(r"retrieveBean\(\s*'(\w+)'\s*,\s*\$id\b", code), ["Opportunities"])
+                    self.assertEqual(re.findall(r"(\$\w+)->save\(", code), ["$opportunity"])
+                    self.assertNotIn("newBean(", code)
+                    self.assertNotIn("getBean(", code)
+                continue
             forbidden = ["->save(", "::newBean(", "Opportunit"]
             if name in self.NAMES_THE_MODULE:
                 forbidden.remove("Opportunit")
@@ -280,6 +297,11 @@ class TheRegistrationRegistersNothing(unittest.TestCase):
 
 
 # ── 4. Nothing else in the package creates one, and the control still does ──
+
+
+#: rc135: the one shipped file that reads an existing Opportunity by id (to move its stage); see
+#: TheRegistrationRegistersNothing.MOVES_AN_EXISTING_OPPORTUNITY.
+READS_AN_EXISTING_OPPORTUNITY = {"custom/src/BenchDogs/BdOpportunityStage.php"}
 
 
 class NoOtherCreatorAndTheButtonSurvives(unittest.TestCase):
@@ -305,7 +327,11 @@ class NoOtherCreatorAndTheButtonSurvives(unittest.TestCase):
             # gained an unrelated BeanFactory::newBean('Administration') for the
             # rc65 stage config, while its only 'Opportunities' is a
             # RepairAndClear module list. What matters is a bean of THAT module.
-            if re.search(r"(newBean|getBean|retrieveBean)\(\s*['\"]Opportunities['\"]", code):
+            # rc135: the stage hook reads the one existing Opportunity its quote is linked to, by id; reading an
+            # existing record by id creates nothing, so that one file is held only to never newBean or getBean it.
+            reaches = (r"(newBean|getBean)\(\s*['\"]Opportunities['\"]" if rel in READS_AN_EXISTING_OPPORTUNITY
+                       else r"(newBean|getBean|retrieveBean)\(\s*['\"]Opportunities['\"]")
+            if re.search(reaches, code):
                 offenders.append(rel)
         self.assertEqual(
             [], sorted(offenders),

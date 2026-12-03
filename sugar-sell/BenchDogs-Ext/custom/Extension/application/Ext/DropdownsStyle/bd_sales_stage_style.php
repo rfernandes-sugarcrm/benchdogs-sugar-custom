@@ -1,10 +1,12 @@
 <?php
 
-// How the Opportunity record draws Bench Dogs' four stages that Sugar has no style for. Sugar draws sales_stage as a
+// How the Opportunity record draws Bench Dogs' five stages that Sugar has no style for. Sugar draws sales_stage as a
 // formatted enum, which shows a key with no style entry blank. Each is set only when no style for that key exists, so a
 // tenant's own choice is kept; the stock and Partial Fulfillment stages keep theirs.
 $bdStageStyles = array(
     'Estimating' => array('#E9D5FF', '#6B21A8', 'dashboard-default'),
+    // Sugar's own Value Proposition colours and icon: priced, not yet delivered.
+    'Priced' => array('#BAE6FD', '#075985', 'currencies'),
     'Negotiation/Revision' => array('#D9F99D', '#3F6212', 'message'),
     'Verbal commit/PO Pending' => array('#BFDBFE', '#1E40AF', 'nodes'),
     // Sugar styles On Hold for quotes only; slate with a clock, so a paused deal does not look like the yellow stages.

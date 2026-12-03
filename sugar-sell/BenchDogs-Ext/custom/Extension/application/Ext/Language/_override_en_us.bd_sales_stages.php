@@ -6,6 +6,8 @@
 $bdStages = array(
     'Prospecting' => array('Qualifying_Designing', 10),
     'Estimating' => array('Estimating', 20),
+    // The Quote stage's own key: an Opportunity follows its primary quote there (BdOpportunityStage).
+    'Priced' => array('Priced', 25),
     'Proposal/Price Quote' => array('Quote Delivered', 25),
     'Negotiation/Revision' => array('Negotiation/Revision', 50),
     'Verbal commit/PO Pending' => array('Verbal commit/PO Pending', 75),

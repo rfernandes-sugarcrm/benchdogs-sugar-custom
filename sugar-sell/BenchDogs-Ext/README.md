@@ -192,25 +192,28 @@ and the package ships no module of its own.
 > | `custom/src/BenchDogs/BdKineticFields.php`, `BdStudioFields.php` | the 24 Kinetic fields (4 on Quotes since rc119's Due date, 5 since rc122's Project Name, 17 on the quoted line item, 2 on ERP orders) and the post_install step that creates each one a tenant lacks, as a Studio custom field through Studio's own field code, with the existing Studio fields' types and sizes, the mapping's places and its Kinetic field names as labels (the Due date's label is "Due", as Bench Dogs asked); none is required. A field a tenant has is never altered or created again. rc111 retires the order lines total `e_total_charges_c` (ERP-Epicor's own `erp_line_total` holds it): no longer created, relabelled "Line Total (old)" by the install while it reads "Charges" or "ERP Line Total", never deleted | Bench Dogs' own fields |
 > | `custom/src/BenchDogs/BdFieldPlacement.php` + `custom/Extension/modules/{Quotes,Products,ERP_Orders}/Ext/clients/base/views/record/bd_kinetic_fields.php` + `ERP_Orders/Ext/clients/base/views/list/bd_kinetic_fields.php` + `Products/Ext/Language/en_us.bd_kinetic_fields.php` | a view overlay: the quote's header fields in the ERP panel above the status block (rc120: the Due date right after Expires Date wherever that is drawn; rc121: Expires Date no longer drawn on any quote view, `takenOff()` with `QUOTE_TAKEN_OFF`, and the Due right after Valid Until, the Bench UAT layout's body included; above the status block only when none of Valid Until, Best Case or Confidence is drawn; the create form draws the record view's panels, so the same); the line fields in a **Cost & capacity** panel in the mapping's order, directly under ERP-Epicor's Epicor Cost Worksheet panel (rc107; last on a view without it), holding none of that panel's values; the order's Project Manager and Engineer. rc111: the retired `e_total_charges_c` off the order's record and list views wherever a stored layout holds it, and ERP-Epicor's own `erp_line_total` right after ERP Misc. Charges where the stored record view lacks it (an upgraded tenant's does), never where the tenant has no such field. Only fields the tenant has; a field already on the view stays where it is, except that a line field found inside the cost worksheet panel (a Studio save put it there) is drawn in the section (rc108), and a row of that panel it leaves holding only blank cells goes, as Studio's own field removal drops it (rc109); Kinetic's own fields read-only (on the line, all but sales category and quantity quoted, rc107) | ERP-Epicor's layout files are never written |
 > | `custom/Extension/application/Ext/Language/_override_en_us.bd_sales_category_list.php` | the Sales Category list, defined only where a tenant has none of its own, from ADM's Kinetic sales categories | — |
-> | `custom/Extension/application/Ext/Language/_override_en_us.bd_sales_stages.php` + `DropdownsStyle/bd_sales_stage_style.php` | Bench Dogs' Opportunity stages and probabilities, in order, over the integration's keys (the table below; On Hold since rc125), merged since rc126 with an administrator's Dropdown Editor list: a stage, label or probability an admin added or changed is kept, and each of these stages is added at its place only where missing; a style for its four new stages | the owner ruled the list Bench only |
+> | `custom/Extension/application/Ext/Language/_override_en_us.bd_sales_stages.php` + `DropdownsStyle/bd_sales_stage_style.php` | Bench Dogs' Opportunity stages and probabilities, in order, over the integration's keys (the table below; On Hold since rc125), merged since rc126 with an administrator's Dropdown Editor list: a stage, label or probability an admin added or changed is kept, and each of these stages is added at its place only where missing; a style for its five new stages (Priced since rc135) | the owner ruled the list Bench only |
 > | `custom/Extension/modules/Administration/Ext/Administration/_override_bd_default_owner.php` | the default owner link inside ERP-Core's ERP Integration group, after ERP Sales Reps; a Bench Dogs box only when that group is absent. rc99's `bd_default_owner.php` ships empty | — |
 >
-> Bench Dogs' Opportunity stages, as `_override_en_us.bd_sales_stages.php` serves them (rc100; On Hold added in rc125).
-> Each probability is used by one stage only; the rows are in the Sales Stage list's order. This is the list on a tenant
-> where no admin edited it; since rc126 an admin's own stages sit where the admin put them, with the admin's labels.
+> Bench Dogs' Opportunity stages, as `_override_en_us.bd_sales_stages.php` serves them (rc100; On Hold added in rc125,
+> Priced in rc135). The rows are in the Sales Stage list's order. This is the list on a tenant where no admin edited it;
+> since rc126 an admin's own stages sit where the admin put them, with the admin's labels and probabilities. Here
+> Priced and Quote Delivered share 25 (every other probability is used by one stage only); both of Bench Dogs' Sugars
+> carry their admin's 30 for Quote Delivered.
 >
 > | # | key | label | probability | from |
 > |---|---|---|---|---|
 > | 1 | Prospecting | Qualifying_Designing | 10 | Sugar's key, relabelled |
 > | 2 | Estimating | Estimating | 20 | this package |
-> | 3 | Proposal/Price Quote | Quote Delivered | 25 | Sugar's key, relabelled |
-> | 4 | Negotiation/Revision | Negotiation/Revision | 50 | this package |
-> | 5 | Verbal commit/PO Pending | Verbal commit/PO Pending | 75 | this package |
-> | 6 | Prototype Ordered | Prototype Ordered | 80 | Partial Fulfillment's key and values |
-> | 7 | Partial Production Ordered | Partial Production Ordered | 90 | Partial Fulfillment's key and values |
-> | 8 | On Hold | On Hold | 5 | this package (rc125), the Quote stage's key; Forecasts Exclude under Sugar's default ranges |
-> | 9 | Closed Won | Closed Won | 100 | Sugar's key |
-> | 10 | Closed Lost | Closed Lost | 0 | Sugar's key |
+> | 3 | Priced | Priced | 25 | this package (rc135), the Quote stage's key |
+> | 4 | Proposal/Price Quote | Quote Delivered | 25 | Sugar's key, relabelled |
+> | 5 | Negotiation/Revision | Negotiation/Revision | 50 | this package |
+> | 6 | Verbal commit/PO Pending | Verbal commit/PO Pending | 75 | this package |
+> | 7 | Prototype Ordered | Prototype Ordered | 80 | Partial Fulfillment's key and values |
+> | 8 | Partial Production Ordered | Partial Production Ordered | 90 | Partial Fulfillment's key and values |
+> | 9 | On Hold | On Hold | 5 | this package (rc125), the Quote stage's key; Forecasts Exclude under Sugar's default ranges |
+> | 10 | Closed Won | Closed Won | 100 | Sugar's key |
+> | 11 | Closed Lost | Closed Lost | 0 | Sugar's key |
 
 > **Grown by the customer's quote layout (0.9.46-rc112; price breaks, long description and the sample's formats since
 > 0.9.46-rc114; the "Page: 1 of 2" footer since 0.9.46-rc115)** (the owner's request of 2026-10-21, with Bench Dogs'
@@ -235,6 +238,23 @@ and the package ships no module of its own.
 > `_override` so the captions merge after any plain fragment with the same keys. Other languages keep Sugar's text;
 > uninstall gives the stock captions and the stock grid back. ERP-Core's own `LBL_ERP_PRODUCT_GROUP` (the new
 > product's group picker in the name cell) is left as it is.
+
+> **Grown by the Opportunity stage following its primary quote (0.9.46-rc135)** (Bench Dogs' request of 2026-12-03,
+> both details confirmed by their admin: the primary quote only, and back as well as forward; no field, column or
+> setting). Another package's hook sets the Opportunity stage from the quote stage today; this one replaces it, so it
+> can be removed. Priced joins the stage list and style list above (no new file there):
+>
+> | Path | What it is | Why it is here and not in core |
+> |---|---|---|
+> | `custom/src/BenchDogs/BdOpportunityStage.php` + `custom/Extension/modules/Quotes/Ext/LogicHooks/bd_opportunity_stage.php` | after_save on Quotes (25, after ERP-Core publishes the primary quote's total at 20). When a save changes the stage of the quote that is its Opportunity's primary (`erp_is_primary_quote`), the Opportunity moves to the stage the map gives, forward or back, with the tenant's own `sales_probability_dom` value for that stage (Likely then follows from ERP-Core's formula). The map: Draft -> Prospecting (Qualifying_Designing), In Estimating -> Estimating, Priced -> Priced, Delivered -> Proposal/Price Quote (Quote Delivered), Negotiation -> Negotiation/Revision, On Hold -> On Hold, Verbal Commit -> Verbal commit/PO Pending, Confirmed -> Prototype Ordered. Partially Fulfilled, Closed Accepted and Closed Lost are not in it: Partial Fulfillment and ERP-Core move the Opportunity for those. Never a Closed Won or Closed Lost Opportunity (ERP-Core's `OpportunityCloseAmountDecision::isTerminal`); never on a create or a save that did not change the stage (the stage before is read from the save's `dataChanges`); no write when the Opportunity is already there, when the target is not a stage on the tenant, or when the quote's link names no single Opportunity; any failure is logged and the quote's save goes on. Every save path runs it: a seller's save and the integration's REST writes alike | one customer's map from quote stages to their own Opportunity stages |
+
+> **Grown by the Product Group switch (0.9.46-rc134)** (the owner's ruling of 2026-12-01: the new-product Product
+> Group picker is off in ERP-Core, "since it benchdogs specfic fiedl", and on only with this package; one switch
+> approved). From ERP-Epicor 1.2.147 the picker and its refusals are off unless the switch is set:
+>
+> | Path | What it is | Why it is here and not in core |
+> |---|---|---|
+> | `custom/Extension/modules/Products/Ext/Vardefs/_override_bd_product_group_picker.php` | one key on the stock `Products.category_id` definition, `erp_product_group_picker` set to `true`. ERP-Epicor's `ErpNewProductLine` reads it from the line's field definitions, ERP-Core's `quote-data-relate` and `quote-data-editablelistbutton` fields from the module metadata. With it, a new-product line (no catalog part) keeps ERP-Core's Product Group dropdown under the product, its chip and red badge, and ERP-Epicor keeps refusing such a line saved, or a quote sent to estimation, with no group: exactly what rc127 had. No field, column, list or setting is added; the stock field's other keys are untouched. `_override` so it merges after a fragment that sets the whole field. An ERP-Epicor older than 1.2.147 never reads the key, so the file changes nothing there | ERP-Core turned the picker off for every other customer |
 
 > **Grown by the quote line Product column width, and the Cust. Group rule widened (0.9.46-rc120)** (two Bench Dogs
 > UAT asks; no field, label or list is added; the quote's Due date also moves next to Expires Date, see the

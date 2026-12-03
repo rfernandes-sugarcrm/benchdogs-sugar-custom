@@ -296,6 +296,11 @@ KEPT = {
         "rc116: the quoted line item's Category / Category Name read 'Product Group' (existing keys, en_us)",
     "custom/Extension/modules/ProductTemplates/Ext/Language/_override_en_us.bd_product_group.php":
         "rc116: the product's Category / Category Name / list Category read 'Product Group' (existing keys, en_us)",
+    # rc134: from ERP-Epicor 1.2.147, ERP-Core keeps its new-product Product Group picker and its refusals off
+    # unless a package sets one switch, a property on the stock category_id. No field, column or setting is added.
+    "custom/Extension/modules/Products/Ext/Vardefs/_override_bd_product_group_picker.php":
+        "rc134: category_id's erp_product_group_picker set to true, so the Product Group picker and its refusals "
+        "stay on here (one key on a stock field, merged last)",
     # rc117: the owner's request from the Bench Dogs UAT call (2026-10-26): the Product Catalog shows the Kinetic part
     # number. No field: the stored mft_part_num, drawn as a column; ERP-Core already makes it a quick-search field.
     "custom/Extension/modules/ProductTemplates/Ext/clients/base/views/list/bd_part_number_column.php":
@@ -393,6 +398,14 @@ KEPT = {
         "(a module client file, served with the metadata: no Quick Repair)",
     "custom/modules/Opportunities/clients/base/views/bd-account-owner/bd-account-owner.js":
         "rc121: the same controller for the Opportunities create form",
+    # rc135: the customer's rule (2026-12-03): an Opportunity's sales stage follows its primary quote's stage through
+    # their eight-row map, both ways, so they can retire the other package's hook that does it today. A hook and its
+    # class; no field, column or setting. (Priced joins the stage list and style files above, no new file.)
+    "custom/src/BenchDogs/BdOpportunityStage.php":
+        "rc135: the Opportunity follows its primary quote's stage (the customer's eight-row map, both ways; never a "
+        "won or lost deal; the three order stages left to Partial Fulfillment and ERP-Core)",
+    "custom/Extension/modules/Quotes/Ext/LogicHooks/bd_opportunity_stage.php":
+        "rc135: the after_save hook on Quotes that runs it, after ERP-Core's amount refresh",
 }
 
 ONEOFF = ("the one-off ONEOFF-RetireBdResidue deleted it (🔒 1521) until 🔒2173b "

@@ -37,6 +37,13 @@ WHAT BROKEN LOOKS LIKE, and which case sees it:
   * an admin's stage given an invented probability -> AnAdminStageWithoutAProbability
   * an added stage anchored after a moved key      -> TheErpCoreTemplateRanLast
   * the table of shipped values drifting           -> TheShippedValuesAreDerived
+  * Priced (rc135) not added where it is missing,  -> ThePricedStage
+    or an admin's Priced label or probability lost
+  * the customer's own list not served as it is    -> TheCustomersOwnList
+
+AN ADMINISTRATOR'S OWN STAGE in the cases below is "Design Review": a key no layer
+ships. Until rc134 the cases used "Priced", which rc135 made one of this package's
+stages (ThePricedStage holds what happens to an admin's Priced now).
 """
 from __future__ import annotations
 
@@ -73,6 +80,28 @@ STOCK = {
 TABLE_STAGES = [(key, label) for key, label, _ in TABLE]
 TABLE_PROBABILITIES = [(key, probability) for key, _, probability in TABLE]
 BENCH_KEYS = [key for key, _, _ in TABLE]
+
+#: An administrator's own stage: a key no layer ships (Sugar, ERP-Core, PF or this package).
+ADMIN_STAGE = ("Design Review", "Design Review")
+#: The stage list the package served before rc135 (rc126 to rc134), as an admin's Dropdown
+#: Editor saved it: the table without Priced.
+BEFORE_PRICED_STAGES = [(key, label) for key, label in TABLE_STAGES if key != "Priced"]
+BEFORE_PRICED_PROBABILITIES = [(key, p) for key, p in TABLE_PROBABILITIES if key != "Priced"]
+#: The customer's list as read on their staging and production Sugars on 2026-12-03
+#: (identical on both), written out by hand: Prototype Ordered
+#: relabelled Confirmed, Priced at 25 and Quote Delivered at 30.
+CUSTOMER_STAGES = [
+    ("Prospecting", "Qualifying_Designing"), ("Estimating", "Estimating"), ("Priced", "Priced"),
+    ("Proposal/Price Quote", "Quote Delivered"), ("Negotiation/Revision", "Negotiation/Revision"),
+    ("Verbal commit/PO Pending", "Verbal commit/PO Pending"), ("Prototype Ordered", "Confirmed"),
+    ("Partial Production Ordered", "Partial Production Ordered"), ("On Hold", "On Hold"),
+    ("Closed Won", "Closed Won"), ("Closed Lost", "Closed Lost"),
+]
+CUSTOMER_PROBABILITIES = [
+    ("Prospecting", 10), ("Estimating", 20), ("Priced", 25), ("Proposal/Price Quote", 30),
+    ("Negotiation/Revision", 50), ("Verbal commit/PO Pending", 75), ("Prototype Ordered", 80),
+    ("Partial Production Ordered", 90), ("On Hold", 5), ("Closed Won", 100), ("Closed Lost", 0),
+]
 
 #: getExtensionContents, parser.dropdown.php:341-348, with a fixed date.
 ADMIN_FILE = r'''<?php
@@ -183,18 +212,18 @@ class NoAdminList(Stack):
 class AnAdminAddsAStage(Stack):
     def setUp(self):
         super().setUp()
-        self.admin_stages(inserted(TABLE_STAGES, "Estimating", ("Priced", "Priced")))
-        self.admin_probabilities(inserted(TABLE_PROBABILITIES, "Estimating", ("Priced", 22)))
+        self.admin_stages(inserted(TABLE_STAGES, "Estimating", ADMIN_STAGE))
+        self.admin_probabilities(inserted(TABLE_PROBABILITIES, "Estimating", (ADMIN_STAGE[0], 22)))
 
-    def test_priced_stays_between_estimating_and_quote_delivered(self):
-        want = [k for k, _ in inserted(TABLE_STAGES, "Estimating", ("Priced", "Priced"))]
-        self.assertEqual(want[1:4], ["Estimating", "Priced", "Proposal/Price Quote"])
+    def test_the_added_stage_stays_where_the_admin_put_it(self):
+        want = [k for k, _ in inserted(TABLE_STAGES, "Estimating", ADMIN_STAGE)]
+        self.assertEqual(want[1:4], ["Estimating", ADMIN_STAGE[0], "Priced"])
         for name, served in self.served().items():
             with self.subTest(order=name):
                 self.assertEqual([k for k, _ in served["stages"]], want)
-                self.assertEqual(dict(served["stages"])["Priced"], "Priced")
+                self.assertEqual(dict(served["stages"])[ADMIN_STAGE[0]], ADMIN_STAGE[1])
                 self.assertEqual([k for k, _ in served["probabilities"]], want)
-                self.assertEqual(dict(served["probabilities"])["Priced"], "22")
+                self.assertEqual(dict(served["probabilities"])[ADMIN_STAGE[0]], "22")
 
     def test_the_stages_of_this_package_are_untouched(self):
         for name, served in self.served().items():
@@ -216,11 +245,11 @@ class AnAdminStageWithoutAProbability(Stack):
     def test_the_stage_is_kept_and_given_no_probability(self):
         """Only the stage list was edited: the stage is served, and no probability is
         made up for it (the admin sets one in the probability list)."""
-        self.admin_stages(inserted(TABLE_STAGES, "Estimating", ("Priced", "Priced")))
+        self.admin_stages(inserted(TABLE_STAGES, "Estimating", ADMIN_STAGE))
         for name, served in self.served().items():
             with self.subTest(order=name):
-                self.assertIn("Priced", dict(served["stages"]))
-                self.assertNotIn("Priced", dict(served["probabilities"]))
+                self.assertIn(ADMIN_STAGE[0], dict(served["stages"]))
+                self.assertNotIn(ADMIN_STAGE[0], dict(served["probabilities"]))
                 self.assertEqual(served["probabilities"], TABLE_PROBABILITIES)
 
 
@@ -272,11 +301,11 @@ class TheErpCoreTemplateRanLast(Stack):
 
     def test_a_stage_added_after_prospecting_stays_before_estimating(self):
         """Not after Closed Lost, where the nearest earlier key now is."""
-        self.admin_stages(inserted(TABLE_STAGES, "Prospecting", ("Priced", "Priced")))
+        self.admin_stages(inserted(TABLE_STAGES, "Prospecting", ADMIN_STAGE))
         for name, served in self.served().items():
             with self.subTest(order=name):
                 self.assertEqual([k for k, _ in served["stages"]][:3],
-                                 ["Prospecting", "Priced", "Estimating"])
+                                 ["Prospecting", ADMIN_STAGE[0], "Estimating"])
                 self.assertBenchKeysAsTable(served)
 
     def test_a_label_erp_core_rewrote_first_is_this_packages_again(self):
@@ -287,6 +316,62 @@ class TheErpCoreTemplateRanLast(Stack):
         for name, served in self.served(admin_newer=(False,)).items():
             with self.subTest(order=name):
                 self.assertEqual(served["stages"], TABLE_STAGES)
+
+
+class ThePricedStage(Stack):
+    """rc135: Priced is one of this package's stages, added only where it is missing,
+    like the others: an admin's label and probability for it are kept."""
+
+    def test_an_admin_list_saved_before_rc135_gets_priced_at_its_place(self):
+        """A tenant whose admin saved the list before Priced existed: Priced is added
+        between Estimating and Quote Delivered, labelled Priced, at 25."""
+        self.admin_stages(BEFORE_PRICED_STAGES)
+        self.admin_probabilities(BEFORE_PRICED_PROBABILITIES)
+        for name, served in self.served().items():
+            with self.subTest(order=name):
+                self.assertEqual(served["stages"], TABLE_STAGES)
+                self.assertEqual(served["probabilities"], TABLE_PROBABILITIES)
+
+    def test_an_admins_priced_label_and_probability_are_kept(self):
+        self.admin_stages([(k, "Priced (Eng)" if k == "Priced" else v) for k, v in TABLE_STAGES])
+        self.admin_probabilities([(k, 22 if k == "Priced" else v) for k, v in TABLE_PROBABILITIES])
+        for name, served in self.served().items():
+            with self.subTest(order=name):
+                self.assertEqual((dict(served["stages"])["Priced"], dict(served["probabilities"])["Priced"]),
+                                 ("Priced (Eng)", "22"))
+                self.assertBenchKeysAsTable(served, but=("Priced",))
+                self.assertEqual([k for k, _ in served["stages"]], BENCH_KEYS)
+
+    def test_an_admins_priced_elsewhere_is_served_at_its_place(self):
+        """An admin's Priced put after Prospecting: the package's stages keep the
+        package's order, so it is served after Estimating, with the admin's values."""
+        self.admin_stages(inserted(BEFORE_PRICED_STAGES, "Prospecting", ("Priced", "Priced")))
+        self.admin_probabilities(inserted(BEFORE_PRICED_PROBABILITIES, "Prospecting", ("Priced", 25)))
+        for name, served in self.served().items():
+            with self.subTest(order=name):
+                self.assertEqual(served["stages"], TABLE_STAGES)
+                self.assertEqual(served["probabilities"], TABLE_PROBABILITIES)
+
+
+class TheCustomersOwnList(Stack):
+    """The list both of the customer's Sugars serve (read 2026-12-03), saved by the
+    Dropdown Editor: served as it is, in every order, Priced and Quote Delivered's 30
+    kept. Prototype Ordered's label (Confirmed) is Partial Fulfillment's to keep: the
+    PF fragment pinned here predates the PF that keeps an admin's label, so where it
+    runs after this package it writes its own label back. That one label is not this
+    package's and is left out of the comparison."""
+
+    def test_served_as_read(self):
+        self.admin_stages(CUSTOMER_STAGES)
+        self.admin_probabilities(CUSTOMER_PROBABILITIES)
+        pf_label = "Prototype Ordered"
+        for name, served in self.served().items():
+            with self.subTest(order=name):
+                self.assertEqual([k for k, _ in served["stages"]], [k for k, _ in CUSTOMER_STAGES])
+                self.assertEqual([s for s in served["stages"] if s[0] != pf_label],
+                                 [s for s in CUSTOMER_STAGES if s[0] != pf_label])
+                self.assertEqual([(k, str(p)) for k, p in served["probabilities"]],
+                                 [(k, str(p)) for k, p in CUSTOMER_PROBABILITIES])
 
 
 @unittest.skipUnless(shutil.which("php"), "requires php")

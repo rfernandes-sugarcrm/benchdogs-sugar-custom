@@ -92,6 +92,10 @@ SOURCES = {
         "sugar-sell/ERP-Core/src/custom/src/Erp/ErpConnectorSession.php",
     "ErpQuoteStageRules.php":
         "sugar-sell/ERP-Core/src/custom/src/Erp/ErpQuoteStageRules.php",
+    # rc135: ERP-Core's closed-stage rule (Closed Won, Closed Lost), which the Bench hook that moves an Opportunity
+    # with its primary quote reads rather than keeping its own copy of the two keys. Autoloaded, like the two above.
+    "OpportunityCloseAmountDecision.php":
+        "sugar-sell/ERP-Core/src/custom/src/Erp/OpportunityCloseAmountDecision.php",
     # Pinned 0.9.42-rc65 so the CORE-side controls run in CI rather than
     # skipping: core's billing-country guard (this package ships none) and
     # ERP-Epicor's createOppQuote (G243's control - the seller's button must

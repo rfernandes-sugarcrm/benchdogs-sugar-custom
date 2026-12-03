@@ -1,3 +1,126 @@
+# 0.9.46-rc135 — the Opportunity stage follows its primary quote's stage, and Priced joins the stage list
+
+rc135 = rc134 + one hook and its class, and one stage (Priced) with its style. No field, column or setting.
+
+- **Why.** Bench Dogs' request of 2026-12-03 (their admin confirmed both details: the primary quote only, and back as
+  well as forward). Another package's hook sets the Opportunity stage from the quote stage today; Bench Dogs want the
+  integration to do it so they can remove that hook. Priced is on both of their Sugars only through an admin's list or
+  that package, so this package adds it where missing and it cannot vanish when that package changes.
+- **The change.**
+  - `custom/src/BenchDogs/BdOpportunityStage.php` + `custom/Extension/modules/Quotes/Ext/LogicHooks/bd_opportunity_stage.php`:
+    after_save on Quotes, weight 25 (after ERP-Core publishes the primary quote's total at 20). When a save changes the
+    stage of the quote that is its Opportunity's primary (`erp_is_primary_quote`), the Opportunity moves to the stage
+    of this map, forward or back:
+
+    | quote stage key | Opportunity stage key (label on Bench Dogs' Sugars) |
+    |---|---|
+    | Draft | Prospecting (Qualifying_Designing) |
+    | In Estimating | Estimating |
+    | Priced | Priced |
+    | Delivered | Proposal/Price Quote (Quote Delivered) |
+    | Negotiation | Negotiation/Revision |
+    | On Hold | On Hold |
+    | Verbal Commit | Verbal commit/PO Pending |
+    | Confirmed | Prototype Ordered (Confirmed) |
+
+    The probability moves with it: the tenant's own `sales_probability_dom` value for the target stage (Quote
+    Delivered is 30 on both Sugars, not this package's default 25), set with the stage the way Partial Fulfillment's
+    valuation sets them, `sales_stage_cascade` included. Likely is not written: ERP-Core's formula (probability x
+    Forecasted Likely) recalculates it on the save. Every save path runs the hook: a seller's save and the
+    integration's REST writes (Send to Estimation, Sync Now) alike.
+  - Left alone: a quote that is not its Opportunity's primary; a Closed Won or Closed Lost Opportunity (ERP-Core's
+    `OpportunityCloseAmountDecision::isTerminal`); Partially Fulfilled, Closed Accepted and Closed Lost, which Partial
+    Fulfillment and ERP-Core already move the Opportunity for; a create, or any save that did not change the stage (the
+    stage before is read from the save's `dataChanges`); an Opportunity already at the target (no write); a target that
+    is not a stage on the tenant (logged); a link that names no single Opportunity. A failed read or save is logged and
+    the quote's save goes on.
+  - `_override_en_us.bd_sales_stages.php`: Priced (label Priced, 25), between Estimating and Quote Delivered, added only
+    where missing like the other stages; an admin's label and probability for it are kept. `bd_sales_stage_style.php`:
+    a style for Priced (Sugar's own Value Proposition colours and icon), only where the tenant has none.
+- **What a seller sees.** On the primary quote, each stage change above moves the Opportunity to the mapped stage and
+  probability, and back when the quote moves back. On Bench Dogs' Sugars, with the other package's hook still on, both
+  set the same stage for the same quote stage, so nothing flips while both are installed.
+- **Operational side effects (release note).** Nothing is backfilled: an existing Opportunity moves only on its primary
+  quote's next stage change. A primary quote switched to another quote does not by itself move the Opportunity. A quote
+  created at a mapped stage (an Epicor-born quote, whose Opportunity the Bench connector extension creates at Quote
+  Delivered) moves its Opportunity at its next stage change, not at creation. On a Sugar with this package and without the
+  other package's hook, the Advanced Quote smoke now sees Estimating 20 at Send to Estimation, Priced 25 at Sync Now and Prototype
+  Ordered 80 at Confirmed, where it saw the Opportunity stay at 10 until the orders.
+- **Install order:** rc135 as an upgrade over rc134, or over rc133 (it carries rc134's Product Group switch, and
+  rc134's note on installing it before or with ERP-Epicor 1.2.147 applies). No new
+  dependency: ERP-Epicor >= 1.2.4 already carries ERP-Core's `OpportunityCloseAmountDecision`. No Quick Repair for this
+  package, as for rc121's hook and rc126's stage list: Module Loader's install rebuilds the extensions (the logic hook
+  and the languages) before post_execute runs; reload the browser tab after it. Then the other package's version
+  without its stage hook can be installed.
+- **What the live check must show** (on staging, a fresh Advanced Quote as the primary quote of a fresh Opportunity):
+  Draft -> In Estimating -> Priced -> Delivered -> Negotiation -> On Hold -> Verbal Commit -> Confirmed each moves the
+  Opportunity to the mapped stage and probability; Negotiation -> Delivered moves it back to Quote Delivered at 30;
+  a second, non-primary quote on the same Opportunity moved through any stage moves nothing; Order Selected Lines and
+  Submit Order still give Partial Production Ordered 90 and Closed Won 100, and a won Opportunity stays won when the
+  quote is edited; Forecasted Likely holds the quote total at every step and Likely = probability x Forecasted Likely.
+  The Opportunity's Priced stage shows its colour and label in the record and list views.
+- **Tests** (committed first, red on rc134).
+  - `scripts/tests/bd_opportunity_stage_test.php` (new, 61 checks, run by `test_php_suites.py`): the registration; each
+    of the 8 rows from the stage before it, with its probability and cascade, Likely and Forecasted Likely untouched;
+    the move back; the primary quote only (false, '0', 0, '', null against '1', 1, true); Closed Won and Closed Lost
+    not moved; the three order stages read and write nothing; the tenant's probability (30, an admin's 45, the user's
+    language), a stage with no probability, a target not served; a create, a save of a bean never read back, a blank
+    stage before, a save that does not say it is an update, a later save, the change keyed by field name; no write
+    when already there; no Opportunity, two, an empty id, a link not loadable, a deleted one, a read that throws; the
+    log line. Against ERP-Core's real `OpportunityCloseAmountDecision` (pinned at the same upstream commit, 333d43be).
+    Red on rc134: 2 checks, 2 failed (no class).
+  - `test_bench_opportunity_stages.py`, `test_stage_list_keeps_admin_edits.py`, `test_stage_dropdown_style.py`: Priced
+    in the table and the style set; an admin list saved before rc135 gets Priced at its place; an admin's Priced label
+    and probability kept; the customer's own list served as read; the admin's own example stage moved off Priced.
+    Priced and Quote Delivered sharing the package's 25 is the one shared probability allowed.
+  - `test_g243_kinetic_opportunity_pairing_retired.py`: the guard that no file creates an Opportunity names this hook
+    and holds its class to one `retrieveBean('Opportunities', $id)`, one save of that Opportunity, no `newBean`.
+  - `test_g280_minimal_footprint.py`: the two new files in the kept list.
+  - Mutation-checked: removing the primary, closed, change, update or already-there guard, the dom probability, the
+    cascade, the not-served check or the catch, a wrong map row, a lower hook weight, a created Opportunity, Priced out
+    of the fragment, an admin's label or probability overridden, Priced's style removed, or Priced at 22 each turns a
+    named check red.
+- **Not proven here:** anything on a tenant, including Likely recalculating after the probability change (Sugar's own
+  calculated-field save; the tests fake the Opportunity bean). The live read after install is in the hand-back.
+
+# 0.9.46-rc134 — the quote line Product Group picker stays on here when ERP-Core turns it off
+
+rc134 = rc133 + one file: ERP-Core's new-product Product Group switch, set. No field, column, setting, hook, layout,
+list key or data change.
+
+- **Why.** The owner's ruling of 2026-12-01: the Product Group picker on a new-product quote line is off in ERP-Core,
+  "since it benchdogs specfic fiedl", and on only with this package, through one approved switch. From ERP-Epicor
+  1.2.147 the picker (the dropdown under the product of a line with no catalog part, its chip, its red "pick one" badge
+  and the focus it takes) and the three refusals of a new product with no group (the line's own Save and the quote's
+  header Save in the browser, the line's before_save on the server, and Send to Estimation) all follow that switch,
+  and it is off unless a package sets it.
+- **The change.** `custom/Extension/modules/Products/Ext/Vardefs/_override_bd_product_group_picker.php` sets one key,
+  `erp_product_group_picker` = `true`, on the stock `Products.category_id` definition. ERP-Epicor reads it from the
+  line's field definitions; ERP-Core's two quote line fields read it from the module metadata Sugar serves the
+  browser. `_override`, so it merges after any fragment that defines the whole field. The stock field's other keys,
+  its column and its data are untouched, and so is the read-only Product Group column of the quote line grid (rc116).
+- **What a seller sees.** Nothing changes on a Bench tenant: with the switch set, ERP-Epicor 1.2.147 shows and asks
+  exactly what 1.2.146 did. On ERP-Epicor 1.2.146 or older the key is read by nothing, so rc134 changes nothing there.
+- **Install order:** rc134 as an upgrade over rc133, BEFORE (or in the same window as) ERP-Epicor 1.2.147. Installed
+  after ERP-Epicor 1.2.147 instead, the Bench tenant has no Product Group picker and no group refusals between the two
+  installs. Partial Fulfillment and BenchDogs-UAT-Config unchanged. No Quick Repair for this package: its install
+  clears the vardefs and rebuilds the Products extensions and metadata itself; reload the browser tab after it.
+  ERP-Epicor 1.2.147 then needs its own Quick Repair and Rebuild (its release notes).
+- **What the live check must show** (on staging, after both installs, on a fresh Advanced Quote): add a new product
+  (a name not in the catalog): the "Choose a Product Group" dropdown is under the product while the line is edited;
+  Save with none picked is refused naming the Product Group; out of edit the red badge shows; Send to Estimation is
+  refused with "A new product has no Product Group". Pick a group: the line saves, the chip shows the group, and
+  the quote goes to estimation. Admin > Studio > Quoted Line Items > Fields > Category opens and saves as before.
+- **Tests** (committed first, red on rc127; carried onto rc133).
+  - `scripts/tests/test_product_group_picker_switch.py` (new, 5 tests): the file ships with an `_override` name; it
+    sets the key to the boolean `true` on `category_id`; every stock key of the field is unchanged; no other field or
+    module is touched; the file is that one assignment. Red on rc133: 5 of 5 (no file).
+  - `scripts/tests/test_g280_minimal_footprint.py`: the new file is in the kept list, with its reason. Red on rc133:
+    the source tree case (the list names a file the package did not ship).
+  - ERP-Epicor's own suite (erp-integration-sugar, 1.2.147) holds a copy of this file and runs it through Sugar's own
+    Sidecar: the property reaches `app.metadata`, and its picker and refusals answer to it both ways.
+- **Not proven here:** anything on a tenant. The live read after install is in the hand-back.
+
 # 0.9.46-rc133 — each relationship has a link on both modules, so the relates save and read back
 
 rc133 = rc132 + one fix. rc132 registered the relationships (the link POST answered 200) but the relates read back

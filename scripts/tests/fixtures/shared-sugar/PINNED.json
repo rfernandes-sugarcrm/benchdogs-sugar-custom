@@ -31,6 +31,11 @@
       "sha256": "15f5e3a78543956a7ff4054785610a150e9be38a39c375363cdf3ca6bc2aa93a",
       "bytes": 3824
     },
+    "OpportunityCloseAmountDecision.php": {
+      "source": "sugar-sell/ERP-Core/src/custom/src/Erp/OpportunityCloseAmountDecision.php",
+      "sha256": "8c1ecf0da0ae46a7bc6829515155bafe06294cbc8dcc40843a42d13e796d2d4c",
+      "bytes": 3675
+    },
     "ErpAccountCountryGuard.php": {
       "source": "sugar-sell/ERP-Core/src/custom/src/Erp/ErpAccountCountryGuard.php",
       "sha256": "ace2e8d463e72f7d6524b25e507dec7c27b58cbfd675460cdd48fe9f9c646bcf",

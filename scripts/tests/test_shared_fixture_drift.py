@@ -80,13 +80,14 @@ class PinnedFixtureManifestTest(unittest.TestCase):
         """ERP-Epicor 1.2.0's four moved classes, and ErpLineRole (pinned at
         0.9.46-rc114 for its ladder rule), ErpConnectorSession and
         ErpQuoteStageRules (pinned on the ERP-Epicor 1.2.121 line, which the
-        enforcer and the valuation now read) - and only a class of that
+        enforcer and the valuation now read), and OpportunityCloseAmountDecision
+        (pinned at 0.9.46-rc135 for its closed-stage rule) - and only a class of that
         shape - sit at <package>/src/custom/src/Erp/<Class>.php declaring
         namespace Sugarcrm\\Sugarcrm\\custom\\Erp and class <Class>: the
         PSR-4 pair the autoloader resolves."""
         self.assertEqual(NAMESPACED, [
             "ErpAccountCountryGuard.php", "ErpConnectorSession.php", "ErpLineRole.php",
-            "ErpQuoteFacts.php", "ErpQuoteStageRules.php",
+            "ErpQuoteFacts.php", "ErpQuoteStageRules.php", "OpportunityCloseAmountDecision.php",
             "QuoteOpportunityAmount.php", "QuotePrimaryQuoteSoleEnforcer.php"])
         for name in NAMESPACED:
             with self.subTest(file=name):
