@@ -91,6 +91,8 @@ class SugarBean {
     }
 }
 class Opportunity extends SugarBean {
+    // A stored Opportunity always carries this column (null until valued).
+    public $forecasted_likely = null;
     // Shared ERP-Core owns this mode check.
     public static function usingRevenueLineItems() { return false; }
 }
