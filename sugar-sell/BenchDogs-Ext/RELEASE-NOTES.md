@@ -1,3 +1,12 @@
+# Unreleased — Needs Price Estimate by default is a fragment of ERP-Core's extension, not a stored setting
+
+Create Opportunity & Quote's quote type is now ERP-Core's Sugar extension `erp_opp_quote_defaults`. This package ships
+`custom/Extension/application/Ext/ErpOppQuoteDefaults/bd_opp_quote_defaults.php`, which sets only `quote_type` to
+`advanced_quote` at priority 200 (ERP-Epicor's fragment is 100); Sugar compiles both on install, repair and rebuild,
+and the higher priority wins the key whatever order they merge in. Uninstalling the package removes the fragment, and
+the quote is a Sales Order again. The install no longer writes `erp_integration.opp_quote_type` (ERP-Epicor stopped
+reading it) and the step `opp_quote_type` is gone from the install report. Requires ERP-Epicor 1.2.147 or later.
+
 # 0.9.46-rc133 — each relationship has a link on both modules, so the relates save and read back
 
 rc133 = rc132 + one fix. rc132 registered the relationships (the link POST answered 200) but the relates read back

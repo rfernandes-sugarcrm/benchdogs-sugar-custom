@@ -235,12 +235,10 @@ HELPERS = {
     "custom/src/BenchDogs/BdQuotePdf.php":
         "<?php namespace Sugarcrm\\Sugarcrm\\custom\\BenchDogs; class BdQuotePdf {"
         " public static function install(): string { return 'unchanged'; } }",
-    # rc117's one-time steps: the REAL history rule and the REAL Needs Price Estimate default; the copy itself is
-    # bd_line_project_test.php's, so here it only records that it ran.
+    # rc117's one-time step: the REAL history rule; the copy itself is bd_line_project_test.php's, so here it only
+    # records that it ran.
     "custom/src/BenchDogs/BdInstallHistory.php":
         (PACKAGE / "custom/src/BenchDogs/BdInstallHistory.php").read_text(encoding="utf-8"),
-    "custom/src/BenchDogs/BdQuoteTypeDefault.php":
-        (PACKAGE / "custom/src/BenchDogs/BdQuoteTypeDefault.php").read_text(encoding="utf-8"),
     "custom/src/BenchDogs/BdLineProject.php":
         "<?php namespace Sugarcrm\\Sugarcrm\\custom\\BenchDogs; class BdLineProject {"
         " public static function copyFromQuotes(): array { $GLOBALS['events'][] = ['line_copy'];"
@@ -274,11 +272,12 @@ HELPER_OVERRIDES = {
 HELPER_ABSENT = {"accounts_layout_missing"}
 
 # kinetic_fields (rc100), kinetic_labels (rc106), repair_rebuild, accounts_erp_layout, quotes_erp_layout (rc70, 🔒 1724b),
-# quote_pdf_template (rc112), install_history, line_project_copy, opp_quote_type (rc117)
-STEP_COUNT = 9
+# quote_pdf_template (rc112), install_history, line_project_copy (rc117). The quote type default is a fragment of
+# ERP-Core's erp_opp_quote_defaults extension now, not an install step (bd_button_quote_project_test.php).
+STEP_COUNT = 8
 # rc87: the two layout steps share one loop; rc106 adds the Kinetic labels step and rc112 the quote PDF template step;
-# rc117 the install history read and the two one-time steps it decides, so eight step blocks (one catch and one 'ok' each).
-STEP_BLOCKS = 8
+# rc117 the install history read and the one-time step it decides, so seven step blocks (one catch and one 'ok' each).
+STEP_BLOCKS = 7
 STEP = "accounts_erp_layout"
 
 
@@ -361,29 +360,31 @@ class StepReportTest(unittest.TestCase):
         return [e[1:] for e in observed["events"]
                 if isinstance(e, list) and e[0] == "write_config" and e[1] == "erp_integration"]
 
-    def test_the_upgrade_from_below_rc117_runs_both_one_time_steps(self):
+    def test_the_upgrade_from_below_rc117_runs_the_one_time_step(self):
         observed = self.execute("clean")
         events = observed["events"]
         self.assertIn(["history_read", {"id_name": "sugarai_benchdogs_ext", "status": "installed"}], events)
         self.assertEqual(events.count(["line_copy"]), 1, "the line Project copy ran once")
-        self.assertEqual(self.erp_integration_writes(observed), [["erp_integration", "opp_quote_type", "advanced_quote"]],
-                         "exactly one ERP-Epicor setting: Needs Price Estimate as the button's default")
+        self.assertEqual(self.erp_integration_writes(observed), [],
+                         "no ERP-Epicor setting is written: Needs Price Estimate is this package's fragment of the "
+                         "erp_opp_quote_defaults extension, not a stored setting")
         steps = self.report_row(observed)["steps"]
-        self.assertEqual([steps[k] for k in ("install_history", "line_project_copy", "opp_quote_type")], ["ok"] * 3)
+        self.assertNotIn("opp_quote_type", steps, "the quote type is no install step any more")
+        self.assertEqual([steps[k] for k in ("install_history", "line_project_copy")], ["ok"] * 2)
         self.assertTrue(any("line Project copy: 3 filled, 0 failed" in line for line in observed["errors"]),
                         "the copy's counts are logged")
 
-    def test_a_later_install_runs_neither(self):
-        """rc117 already installed: the copy would refill what sellers cleared, and the default would undo an
-        administrator's choice, so neither runs; both report ok and say why."""
+    def test_a_later_install_runs_no_one_time_step(self):
+        """rc117 already installed: the copy would refill what sellers cleared, so it does not run; the steps report
+        ok and say why."""
         observed = self.execute("already_rc117")
         self.assertNotIn(["line_copy"], observed["events"])
         self.assertEqual(self.erp_integration_writes(observed), [])
         self.assertEqual(sorted(set(self.report_row(observed)["steps"].values())), ["ok"])
         self.assertTrue(any("not due" in line for line in observed["errors"]))
 
-    def test_an_unreadable_history_runs_neither_and_says_so(self):
-        """Unknown is never "below rc117": nothing is copied or set, and every channel names it."""
+    def test_an_unreadable_history_runs_nothing_and_says_so(self):
+        """Unknown is never "below rc117": nothing is copied, and every channel names it."""
         observed = self.execute("history_unreadable")
         self.assertIsNone(observed["failure"], "post_execute threw (Module Loader would force-uninstall)")
         self.assertNotIn(["line_copy"], observed["events"])
@@ -391,10 +392,9 @@ class StepReportTest(unittest.TestCase):
         steps = self.report_row(observed)["steps"]
         self.assertTrue(steps["install_history"].startswith("FAILED: "), steps)
         self.assertTrue(steps["line_project_copy"].startswith("NOT RUN"), steps)
-        self.assertTrue(steps["opp_quote_type"].startswith("NOT RUN"), steps)
         error = self.installation_error(observed)
         self.assertIsNotNone(error)
-        for name in ("install_history", "line_project_copy", "opp_quote_type"):
+        for name in ("install_history", "line_project_copy"):
             self.assertIn(name, error)
 
     def test_a_copy_with_a_failed_line_is_reported(self):
@@ -402,7 +402,7 @@ class StepReportTest(unittest.TestCase):
         steps = self.report_row(observed)["steps"]
         self.assertTrue(steps["line_project_copy"].startswith("FAILED, "), steps)
         self.assertIn("line_project_copy", self.installation_error(observed) or "")
-        self.assertEqual(steps["opp_quote_type"], "ok", "the other step still runs")
+        self.assertEqual(steps["quote_pdf_template"], "ok", "the next step still runs")
 
     def test_a_clean_install_writes_nothing_to_installation_status(self):
         """Deliberate asymmetry, and it is stated in the file's own header:
