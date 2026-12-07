@@ -92,6 +92,10 @@ SOURCES = {
         "sugar-sell/ERP-Core/src/custom/src/Erp/ErpConnectorSession.php",
     "ErpQuoteStageRules.php":
         "sugar-sell/ERP-Core/src/custom/src/Erp/ErpQuoteStageRules.php",
+    # ERP-Core's amount refresh decides through OpportunityCloseAmountDecision,
+    # autoloaded, so it must be pinned or the refresh fails "class not found".
+    "OpportunityCloseAmountDecision.php":
+        "sugar-sell/ERP-Core/src/custom/src/Erp/OpportunityCloseAmountDecision.php",
     # Pinned 0.9.42-rc65 so the CORE-side controls run in CI rather than
     # skipping: core's billing-country guard (this package ships none) and
     # ERP-Epicor's createOppQuote (G243's control - the seller's button must

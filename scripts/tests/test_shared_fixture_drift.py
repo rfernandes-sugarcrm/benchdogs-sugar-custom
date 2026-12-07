@@ -87,7 +87,7 @@ class PinnedFixtureManifestTest(unittest.TestCase):
         self.assertEqual(NAMESPACED, [
             "ErpAccountCountryGuard.php", "ErpAccountFacts.php", "ErpConnectorSession.php", "ErpLineRole.php",
             "ErpOppQuoteDefaults.php", "ErpQuoteFacts.php", "ErpQuoteStageRules.php",
-            "QuoteOpportunityAmount.php", "QuotePrimaryQuoteSoleEnforcer.php"])
+            "OpportunityCloseAmountDecision.php", "QuoteOpportunityAmount.php", "QuotePrimaryQuoteSoleEnforcer.php"])
         for name in NAMESPACED:
             with self.subTest(file=name):
                 text = shared_sugar.pinned_path(name).read_text()

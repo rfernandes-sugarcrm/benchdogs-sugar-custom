@@ -1,5 +1,5 @@
 {
-  "upstream_commit": "603b9ee0bf4a17d9aae7869be1074daf2fffb2be",
+  "upstream_commit": "627860ad573049b8d9e10903740d49e53d43c357",
   "files": {
     "QuoteOpportunityAmount.php": {
       "source": "sugar-sell/ERP-Core/src/custom/src/Erp/QuoteOpportunityAmount.php",
@@ -30,6 +30,11 @@
       "source": "sugar-sell/ERP-Core/src/custom/src/Erp/ErpQuoteStageRules.php",
       "sha256": "15f5e3a78543956a7ff4054785610a150e9be38a39c375363cdf3ca6bc2aa93a",
       "bytes": 3824
+    },
+    "OpportunityCloseAmountDecision.php": {
+      "source": "sugar-sell/ERP-Core/src/custom/src/Erp/OpportunityCloseAmountDecision.php",
+      "sha256": "1153e4fca32eee4bd916467ecd663f0110d79f9b00131f61cc87f943951cacc1",
+      "bytes": 3733
     },
     "ErpAccountCountryGuard.php": {
       "source": "sugar-sell/ERP-Core/src/custom/src/Erp/ErpAccountCountryGuard.php",
