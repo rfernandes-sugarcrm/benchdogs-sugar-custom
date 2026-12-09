@@ -626,6 +626,27 @@ namespace {
     $check('N8 and the value is a key of the quote type list the button checks it against (ERP-Core\'s '
         . 'erp_quote_type_list: sales_order, advanced_quote "Needs Price Estimate")', true,
         array_key_exists($bdFragment['quote_type'] ?? '', $GLOBALS['app_list_strings']['erp_quote_type_list']));
+    // The upgrade order: a Bench Dogs install made before the fragment stored erp_integration.opp_quote_type once, and
+    // ERP-Core still reads a tenant's stored value over the fragments.
+    $world();
+    BdTestAdmin::$config['erp_integration']['opp_quote_type'] = 'advanced_quote';
+    $compileDefaults([$epicorFragment]);
+    $older = (string) ($press('acct-adm')['quote_id'] ?? '');
+    $check('N9 an earlier Bench Dogs install stored opp_quote_type advanced_quote: with ERP-Epicor\'s fragment alone '
+        . '(ERP-Core upgraded, this package not yet) the quote is still Needs Price Estimate', 'advanced_quote',
+        $stored($older, 'erp_quote_type'));
+    $world();
+    BdTestAdmin::$config['erp_integration']['opp_quote_type'] = 'advanced_quote';
+    $compileDefaults([$epicorFragment, ...$bdFragments]);
+    $both = (string) ($press('acct-adm')['quote_id'] ?? '');
+    $check('N10 that stored value and this package\'s fragment agree: Needs Price Estimate', 'advanced_quote',
+        $stored($both, 'erp_quote_type'));
+    $world();
+    BdTestAdmin::$config['erp_integration']['opp_quote_type'] = 'sales_order';
+    $chosenStored = (string) ($press('acct-adm')['quote_id'] ?? '');
+    $check('N11 a tenant that chose Sales Order after installing keeps it over the fragment', 'sales_order',
+        $stored($chosenStored, 'erp_quote_type'));
+    $world();
     $compileDefaults([$epicorFragment, ...$bdFragments]);
 
     // ── O. rc121: the button's Opportunity and Quote are the account owner's ─

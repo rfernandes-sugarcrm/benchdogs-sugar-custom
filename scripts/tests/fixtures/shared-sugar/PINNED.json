@@ -1,5 +1,5 @@
 {
-  "upstream_commit": "faa1dbfa35d88946f9c9bbd5eeed0ed20d5e2a1c",
+  "upstream_commit": "d3120c93fe5d8ea1d770ebb379aeb1c4bc5486e6",
   "files": {
     "QuoteOpportunityAmount.php": {
       "source": "sugar-sell/ERP-Core/src/custom/src/Erp/QuoteOpportunityAmount.php",
@@ -48,8 +48,8 @@
     },
     "ErpCreateOppQuoteApi.php": {
       "source": "sugar-sell/ERP-Core/src/custom/modules/Accounts/clients/base/api/ErpCreateOppQuoteApi.php",
-      "sha256": "26a6defedd5b74da49c3f805ea35331fd224fef041273962c1da38823fc33893",
-      "bytes": 19283
+      "sha256": "a5d8f4ee02be2aa8c34d45486b91d813491ecc059f9b3a0097fa0cd81161e1ac",
+      "bytes": 23314
     },
     "ErpOppQuoteDefaults.php": {
       "source": "sugar-sell/ERP-Core/src/custom/src/Erp/ErpOppQuoteDefaults.php",

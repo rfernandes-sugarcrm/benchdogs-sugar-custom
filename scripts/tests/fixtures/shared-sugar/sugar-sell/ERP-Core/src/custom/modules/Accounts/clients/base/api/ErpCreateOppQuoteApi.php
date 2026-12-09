@@ -5,13 +5,26 @@ use Sugarcrm\Sugarcrm\custom\Erp\ErpOppQuoteDefaults;
 
 /**
  * Create Opportunity & Quote for every ERP package, in Sugar only. Smart Prompts posts to this route: keep its path.
- * The quote type and placeholder line come from ErpOppQuoteDefaults, which merges the fragments each package ships.
+ * The quote type and placeholder line default to ErpOppQuoteDefaults, which merges the fragments each package ships;
+ * a tenant's stored setting (administration category erp_integration, the keys below) is read over those defaults.
  */
 class ErpCreateOppQuoteApi extends SugarApi
 {
-    private const NAME_TEMPLATE = '{account} - {date}';
-    private const CLOSE_DAYS = 30;
-    private const QUOTE_STAGE = 'Draft';
+    /** Administration config (category erp_integration) keys read by createOppQuote(). */
+    public const CONFIG_CATEGORY = 'erp_integration';
+    public const CFG_NAME_TEMPLATE = 'opp_quote_name_template';
+    public const CFG_CLOSE_DAYS = 'opp_quote_close_days';
+    public const CFG_SALES_STAGE = 'opp_quote_sales_stage';
+    public const CFG_PROBABILITY = 'opp_quote_probability';
+    public const CFG_QUOTE_STAGE = 'opp_quote_quote_stage';
+    public const CFG_QUOTE_TYPE = 'opp_quote_type';
+    public const CFG_PLACEHOLDER_ENABLED = 'opp_quote_placeholder_enabled';
+    public const CFG_PLACEHOLDER_NAME = 'opp_quote_placeholder_name';
+    public const CFG_PLACEHOLDER_PART = 'opp_quote_placeholder_part';
+
+    private const DEFAULT_NAME_TEMPLATE = '{account} - {date}';
+    private const DEFAULT_CLOSE_DAYS = 30;
+    private const DEFAULT_QUOTE_STAGE = 'Draft';
     // Sugar's own stock first stage - only reached when sales_stage_dom cannot be read at all; the real default is the dom's first key.
     private const FALLBACK_SALES_STAGE = 'Prospecting';
 
@@ -76,25 +89,32 @@ class ErpCreateOppQuoteApi extends SugarApi
 
         // 🔒1760b: no "is it in the ERP?" refusal here any more. (G494, decision 550)
 
+        $config = self::erpIntegrationConfig();
         $assigned = $api->user->id;
 
         $name = trim((string) ($args['name'] ?? ''));
         if ($name === '') {
-            $name = self::defaultName($account);
+            $name = self::defaultName($config, $account);
         }
-        $closeDate = date('Y-m-d', strtotime('+' . self::CLOSE_DAYS . ' days'));
-        $salesStage = self::initialSalesStage();
-        $probability = self::initialProbability($salesStage);
-        $quoteStage = self::domKey('quote_stage_dom', self::QUOTE_STAGE);
-        $quoteType = self::domKey('erp_quote_type_list', ErpOppQuoteDefaults::quoteType());
+        $closeDate = date('Y-m-d', strtotime('+' . self::configInt($config, self::CFG_CLOSE_DAYS, self::DEFAULT_CLOSE_DAYS) . ' days'));
+        $salesStage = self::configuredSalesStage($config);
+        $probability = self::configuredProbability($config, $salesStage);
+        $quoteStage = self::configuredDomKey($config, self::CFG_QUOTE_STAGE, 'quote_stage_dom', self::DEFAULT_QUOTE_STAGE);
+        // The tenant's stored type wins over every fragment (it won over the profile file); the fragments' merged type is the default.
+        $quoteType = self::configuredDomKey($config, self::CFG_QUOTE_TYPE, 'erp_quote_type_list', ErpOppQuoteDefaults::quoteType());
 
-        // Only a package whose ErpOppQuoteDefaults fragment asks for it seeds a placeholder line.
-        $seedPlaceholder = ErpOppQuoteDefaults::seedPlaceholder();
+        // Only a package whose ErpOppQuoteDefaults fragment declares a placeholder can seed one; the tenant's stored switch
+        // decides when it is set and not blank, else the fragment's own seed_placeholder.
+        $placeholderDeclared = ErpOppQuoteDefaults::seedPlaceholder()
+            || ErpOppQuoteDefaults::placeholderName() !== ''
+            || ErpOppQuoteDefaults::placeholderPart() !== '';
+        $seedPlaceholder = $placeholderDeclared
+            && self::configBool($config, self::CFG_PLACEHOLDER_ENABLED, ErpOppQuoteDefaults::seedPlaceholder());
         $placeholder = trim((string) ($args['placeholder'] ?? ''));
         if ($placeholder === '') {
-            $placeholder = ErpOppQuoteDefaults::placeholderName();
+            $placeholder = self::configString($config, self::CFG_PLACEHOLDER_NAME, ErpOppQuoteDefaults::placeholderName());
         }
-        $placeholderPart = ErpOppQuoteDefaults::placeholderPart();
+        $placeholderPart = self::configString($config, self::CFG_PLACEHOLDER_PART, ErpOppQuoteDefaults::placeholderPart());
         $qty = max(1, (int) ($args['quantity'] ?? 1));
 
         $currency = $this->accountCurrency($account);
@@ -351,10 +371,12 @@ class ErpCreateOppQuoteApi extends SugarApi
         );
     }
 
-    /** The name template with {account} and {date} filled in. */
-    private static function defaultName(SugarBean $account): string
+    /** The configured name template with {account} and {date} filled in. */
+    private static function defaultName(array $config, SugarBean $account): string
     {
-        return trim(strtr(self::NAME_TEMPLATE, array(
+        $template = self::configString($config, self::CFG_NAME_TEMPLATE, self::DEFAULT_NAME_TEMPLATE);
+
+        return trim(strtr($template, array(
             '{account}' => (string) ($account->name ?? ''),
             '{date}' => self::sellersDate(),
         )));
@@ -376,19 +398,24 @@ class ErpCreateOppQuoteApi extends SugarApi
         return date('M j, Y');
     }
 
-    /** The opportunity's initial stage: the first key of sales_stage_dom. */
-    private static function initialSalesStage(): string
+    /** The opportunity's initial stage: the configured sales_stage_dom key when it is one, else the dom's first key. */
+    private static function configuredSalesStage(array $config): string
     {
-        $stage = self::domKey('sales_stage_dom', '');
+        $stage = self::configuredDomKey($config, self::CFG_SALES_STAGE, 'sales_stage_dom', '');
 
         return $stage === '' ? self::FALLBACK_SALES_STAGE : $stage;
     }
 
     /**
-     * The opportunity's initial probability: what sales_probability_dom says for the stage.
+     * The opportunity's initial probability: the configured value when numeric, else what sales_probability_dom says for the stage.
      */
-    private static function initialProbability(string $stage): ?int
+    private static function configuredProbability(array $config, string $stage): ?int
     {
+        $explicit = $config[self::CFG_PROBABILITY] ?? null;
+        if ($explicit !== null && $explicit !== '' && is_numeric($explicit)) {
+            return max(0, min(100, (int) $explicit));
+        }
+
         $dom = self::appListStrings('sales_probability_dom');
         if (isset($dom[$stage]) && is_numeric($dom[$stage])) {
             return (int) $dom[$stage];
@@ -398,11 +425,20 @@ class ErpCreateOppQuoteApi extends SugarApi
     }
 
     /**
-     * A dropdown key validated against its dom: $default when it is a key of the dom, else the dom's first key.
+     * A configured dropdown key, validated against its dom: the configured value when it is a key of the dom, else $default when that is one.
      */
-    private static function domKey(string $dom, string $default): string
+    private static function configuredDomKey(array $config, string $key, string $dom, string $default): string
     {
         $list = self::appListStrings($dom);
+        $value = self::configString($config, $key, '');
+
+        if ($value !== '') {
+            if (array_key_exists($value, $list)) {
+                return $value;
+            }
+            $GLOBALS['log']->warn('ErpCreateOppQuoteApi: ' . self::CONFIG_CATEGORY . '.' . $key . ' is '
+                . var_export($value, true) . ' which is not a ' . $dom . ' key - using the default');
+        }
 
         if ($default !== '' && (count($list) === 0 || array_key_exists($default, $list))) {
             return $default;
@@ -415,6 +451,43 @@ class ErpCreateOppQuoteApi extends SugarApi
         }
 
         return $default;
+    }
+
+    private static function erpIntegrationConfig(): array
+    {
+        try {
+            $admin = BeanFactory::getBean('Administration');
+            $config = $admin->getConfigForModule(self::CONFIG_CATEGORY);
+        } catch (Throwable $e) {
+            $GLOBALS['log']->warn('ErpCreateOppQuoteApi: could not read ' . self::CONFIG_CATEGORY . ' config: ' . $e->getMessage());
+            return array();
+        }
+
+        return is_array($config) ? $config : array();
+    }
+
+    private static function configString(array $config, string $key, string $default): string
+    {
+        $value = trim((string) ($config[$key] ?? ''));
+
+        return $value === '' ? $default : $value;
+    }
+
+    private static function configInt(array $config, string $key, int $default): int
+    {
+        $value = $config[$key] ?? null;
+
+        return ($value !== null && $value !== '' && is_numeric($value)) ? (int) $value : $default;
+    }
+
+    /** An absent or blank value means "not configured", which is the default, not false. */
+    private static function configBool(array $config, string $key, bool $default): bool
+    {
+        if (!array_key_exists($key, $config) || $config[$key] === null || $config[$key] === '') {
+            return $default;
+        }
+
+        return in_array($config[$key], [true, 1, '1', 'true', 'on', 'yes'], true);
     }
 
     private static function appListStrings(string $dom): array
