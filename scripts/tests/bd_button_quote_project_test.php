@@ -44,7 +44,7 @@ namespace {
     $createOppQuoteApi = (string) getenv('BD_CREATE_OPP_QUOTE_API');
     $epicorFragment = (string) getenv('BD_EPICOR_FRAGMENT');
     if ($erpAutoloader === '' || !is_file($createOppQuoteApi) || !is_file($epicorFragment)) {
-        fwrite(STDERR, "set BD_ERP_AUTOLOADER, BD_CREATE_OPP_QUOTE_API and BD_EPICOR_FRAGMENT (ERP-Epicor 1.2.147+)\n");
+        fwrite(STDERR, "set BD_ERP_AUTOLOADER, BD_CREATE_OPP_QUOTE_API and BD_EPICOR_FRAGMENT (ERP-Epicor 1.2.152+)\n");
         exit(2);
     }
     // ERP-Core's stand-ins for SugarAutoLoader (class loading, and loadExtension() for the compiled fragments).

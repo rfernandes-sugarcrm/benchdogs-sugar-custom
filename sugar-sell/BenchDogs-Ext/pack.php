@@ -132,9 +132,9 @@ $manifest = array(
     // Refuse unsafe install order before copying any file.
     'dependencies'              => array(
         array(
-            // 1.2.147: the erp_opp_quote_defaults extension this package's quote type fragment joins (without it the fragment is never read); 1.2.4: ERP-Epicor asks OrderRequirements.php for ADM's Ship Via (G860, 🔒2179b); 1.2.0 brought the namespaced ErpQuoteFacts. (🔒2167b)
+            // 1.2.152: the first ERP-Epicor with the erp_opp_quote_defaults extension this package's quote type fragment joins (without it the fragment is never read) and with ERP-Core reading a stored opp_quote_type over the fragments; 1.2.4: ERP-Epicor asks OrderRequirements.php for ADM's Ship Via (G860, 🔒2179b); 1.2.0 brought the namespaced ErpQuoteFacts. (🔒2167b)
             'id_name' => 'sugarai_erp_epicor',
-            'version' => '1.2.147',
+            'version' => '1.2.152',
         ),
         array(
             'id_name' => 'sugarai_erp_epicor_partialfulfillment',

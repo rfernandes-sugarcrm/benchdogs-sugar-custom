@@ -1,5 +1,5 @@
 {
-  "upstream_commit": "d3120c93fe5d8ea1d770ebb379aeb1c4bc5486e6",
+  "upstream_commit": "b5c4bd7d1b9101b47cad6f24e7a519c0aa78fa48",
   "files": {
     "QuoteOpportunityAmount.php": {
       "source": "sugar-sell/ERP-Core/src/custom/src/Erp/QuoteOpportunityAmount.php",

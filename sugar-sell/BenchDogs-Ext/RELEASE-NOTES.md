@@ -7,7 +7,7 @@ and the higher priority wins the key whatever order they merge in. Uninstalling 
 the quote is a Sales Order again. The install no longer writes `erp_integration.opp_quote_type` and the step
 `opp_quote_type` is gone from the install report. A value an earlier install stored is not removed: ERP-Core still
 reads a tenant's stored `opp_quote_type` over the fragments, so an upgraded tenant keeps Needs Price Estimate whichever
-package is upgraded first, and a tenant that chose Sales Order afterwards keeps that. Requires ERP-Epicor 1.2.147 or later.
+package is upgraded first, and a tenant that chose Sales Order afterwards keeps that. Requires ERP-Epicor 1.2.152 or later.
 
 # 0.9.46-rc133 — each relationship has a link on both modules, so the relates save and read back
 

@@ -646,8 +646,9 @@ class TheLifecycleDoesOnlyTheKeptWork(unittest.TestCase):
         # which the Reference default is shortened to.
         # rc87 (🔒2167b): BdAdmRules asks ERP-Epicor 1.2.0's namespaced ErpQuoteFacts only.
         # rc89 (G860, 🔒2179b): 1.2.4 is the first ERP-Epicor that asks OrderRequirements.php.
-        # 1.2.147: the erp_opp_quote_defaults extension this package's quote type fragment joins.
-        self.assertEqual(epicor.group(1), "1.2.147")
+        # 1.2.152: the first ERP-Epicor with the erp_opp_quote_defaults extension this package's
+        # quote type fragment joins, and with a stored opp_quote_type read over the fragments.
+        self.assertEqual(epicor.group(1), "1.2.152")
 
 
 if __name__ == "__main__":
