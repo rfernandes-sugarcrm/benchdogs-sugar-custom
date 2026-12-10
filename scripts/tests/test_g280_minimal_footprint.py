@@ -335,9 +335,10 @@ KEPT = {
     "custom/src/BenchDogs/BdLineProject.php":
         "rc117: the one-time copy of each quote's Project onto its lines with none (never over a line's own)",
     # rc117: the owner's request (UAT call, 2026-10-26): Create Opportunity & Quote starts with Needs Price Estimate on.
-    # No new setting: ERP-Epicor's own per-tenant default for that quote's type, set once by the install.
-    "custom/src/BenchDogs/BdQuoteTypeDefault.php":
-        "rc117: ERP-Epicor's erp_integration.opp_quote_type set to advanced_quote, once per tenant",
+    # No setting and no install step: this package's fragment of ERP-Core's erp_opp_quote_defaults extension sets the
+    # quote type, which Sugar merges beside ERP-Epicor's and removes with the package.
+    "custom/Extension/application/Ext/ErpOppQuoteDefaults/bd_opp_quote_defaults.php":
+        "rc117: quote_type advanced_quote in the erp_opp_quote_defaults extension, above ERP-Epicor's priority",
     "custom/Extension/modules/Products/Ext/clients/base/views/record/bd_kinetic_fields.php":
         "rc100: the quoted line item's fields, in a Cost & capacity panel (rc107: directly under ERP-Epicor's Epicor "
         "Cost Worksheet panel; rc108: ours found inside that panel move to it; rc109: with the blank rows they leave)",
@@ -590,9 +591,9 @@ class TheLifecycleDoesOnlyTheKeptWork(unittest.TestCase):
                        | set(re.findall(r"'[A-Za-z]+' => '([a-z_]+_erp_layout)'", code)))
         # rc106 adds the Kinetic labels step (ERP Line Total).
         # rc112 adds the quote PDF template step.
-        # rc117 adds the install history read and the two one-time steps it decides.
+        # rc117 adds the install history read and the one-time step it decides.
         self.assertEqual(steps, ["accounts_erp_layout", "install_history", "kinetic_fields", "kinetic_labels",
-                                 "line_project_copy", "opp_quote_type", "quote_pdf_template", "quotes_erp_layout",
+                                 "line_project_copy", "quote_pdf_template", "quotes_erp_layout",
                                  "repair_rebuild"])
         self.assertEqual(code.count("ErpLayoutExtraFields::sync("), 1)
         self.assertIn("foreach (array('Accounts' => 'accounts_erp_layout', 'Quotes' => 'quotes_erp_layout')", code)
@@ -606,16 +607,15 @@ class TheLifecycleDoesOnlyTheKeptWork(unittest.TestCase):
                       "the rebuild is not narrowed to the four modules this package extends")
         self.assertLess(code.index("BdKineticFields::createMissing("), code.index("rebuildExtensions"),
                         "the rebuild must see the fields the step just created")
-        # rc117: the one ERP-Epicor setting the package writes is the Create Opportunity & Quote type, through
-        # BdQuoteTypeDefault, after the rebuild; Partial Fulfillment's partial order stage stays its own (above).
+        # rc117: the package writes no ERP-Epicor setting; the Create Opportunity & Quote type is a fragment of
+        # ERP-Core's erp_opp_quote_defaults extension. Partial Fulfillment's partial order stage stays its own (above).
         self.assertLess(code.index("rebuildExtensions"), code.index("BdLineProject::copyFromQuotes("),
                         "the copy must read the Products vardefs AFTER the rebuild merged this package's")
-        writer = code_only(PKG / "custom/src/BenchDogs/BdQuoteTypeDefault.php")
-        self.assertEqual(re.findall(r"saveSetting\(([^)]*)\)", writer),
-                         ["self::CATEGORY, self::KEY, self::NEEDS_PRICE_ESTIMATE, 'base'"])
-        others = [rel for rel in KEPT if rel.endswith(".php") and rel != "custom/src/BenchDogs/BdQuoteTypeDefault.php"
-                  and "erp_integration" in code_only(PKG / rel)]
-        self.assertEqual(others, [], "no other shipped file names ERP-Epicor's settings category")
+        others = [rel for rel in KEPT if rel.endswith(".php") and "erp_integration" in code_only(PKG / rel)]
+        self.assertEqual(others, [], "no shipped file names ERP-Epicor's settings category")
+        fragment = code_only(PKG / "custom/Extension/application/Ext/ErpOppQuoteDefaults/bd_opp_quote_defaults.php")
+        self.assertEqual(re.findall(r"'([a-z_]+)'\s*=>", fragment), ["source", "priority", "quote_type"],
+                         "the fragment sets the quote type only; every other value stays ERP-Epicor's")
 
     def test_pre_uninstall_undoes_only_the_kept_placements(self):
         """rc70 (🔒 1724b): nothing before the files go. The marked fields are
@@ -659,7 +659,9 @@ class TheLifecycleDoesOnlyTheKeptWork(unittest.TestCase):
         # which the Reference default is shortened to.
         # rc87 (🔒2167b): BdAdmRules asks ERP-Epicor 1.2.0's namespaced ErpQuoteFacts only.
         # rc89 (G860, 🔒2179b): 1.2.4 is the first ERP-Epicor that asks OrderRequirements.php.
-        self.assertEqual(epicor.group(1), "1.2.4")
+        # 1.2.152: the first ERP-Epicor with the erp_opp_quote_defaults extension this package's
+        # quote type fragment joins, and with a stored opp_quote_type read over the fragments.
+        self.assertEqual(epicor.group(1), "1.2.152")
 
 
 if __name__ == "__main__":

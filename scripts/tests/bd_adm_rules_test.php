@@ -1386,8 +1386,11 @@ GFV);
         if ($nsFacts) {
             $check('T1 the namespaced class was NOT loaded before the rules asked (only an autoloading '
                 . 'lookup can find it)', false, $nsLoadedBeforeRules);
+            // Where ErpQuoteFacts extends ErpAccountFacts, loading it autoloads that parent too.
+            $loadedByRules = array_values(array_diff($autoloadedByRules,
+                ['Sugarcrm\\Sugarcrm\\custom\\Erp\\ErpAccountFacts']));
             $check('T2 BdAdmRules itself loaded it through the autoloader, by H1 (before this suite names it)',
-                [$NS_FACTS], $autoloadedByRules);
+                [$NS_FACTS], $loadedByRules);
             $check('T3 the old global name was never declared in this run', false,
                 class_exists('ErpQuoteFacts', false));
 

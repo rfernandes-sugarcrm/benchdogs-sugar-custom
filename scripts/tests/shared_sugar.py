@@ -92,8 +92,10 @@ SOURCES = {
         "sugar-sell/ERP-Core/src/custom/src/Erp/ErpConnectorSession.php",
     "ErpQuoteStageRules.php":
         "sugar-sell/ERP-Core/src/custom/src/Erp/ErpQuoteStageRules.php",
-    # rc135: ERP-Core's closed-stage rule (Closed Won, Closed Lost), which the Bench hook that moves an Opportunity
-    # with its primary quote reads rather than keeping its own copy of the two keys. Autoloaded, like the two above.
+    # ERP-Core's amount refresh decides through OpportunityCloseAmountDecision,
+    # autoloaded, so it must be pinned or the refresh fails "class not found".
+    # The Bench hook that moves an Opportunity with its primary quote reads its
+    # closed-stage rule (Closed Won, Closed Lost) from the same class.
     "OpportunityCloseAmountDecision.php":
         "sugar-sell/ERP-Core/src/custom/src/Erp/OpportunityCloseAmountDecision.php",
     # Pinned 0.9.42-rc65 so the CORE-side controls run in CI rather than
@@ -104,6 +106,21 @@ SOURCES = {
         "sugar-sell/ERP-Core/src/custom/src/Erp/ErpAccountCountryGuard.php",
     "AccountsErpActionsApi.php":
         "sugar-sell/ERP-Epicor/src/custom/clients/base/api/AccountsErpActionsApi.php",
+    # The button's endpoint is ERP-Core's, and its per-package values are fragments of the erp_opp_quote_defaults
+    # extension (ERP-Core's ErpOppQuoteDefaults reads them; ERP-Epicor ships one, this package ships the other).
+    # ErpOppQuoteDefaults is autoloaded by the endpoint, and sugar_extension_stub (required beside the pinned
+    # autoloader) compiles the fragments the way Sugar's loadExtension() does.
+    "ErpCreateOppQuoteApi.php":
+        "sugar-sell/ERP-Core/src/custom/modules/Accounts/clients/base/api/ErpCreateOppQuoteApi.php",
+    "ErpOppQuoteDefaults.php":
+        "sugar-sell/ERP-Core/src/custom/src/Erp/ErpOppQuoteDefaults.php",
+    "ErpAccountFacts.php":
+        "sugar-sell/ERP-Core/src/custom/src/Erp/ErpAccountFacts.php",
+    "sugar_extension_stub.php":
+        "sugar-sell/ERP-Core/tests/support/sugar_extension_stub.php",
+    "erp_epicor_opp_quote_defaults.php":
+        "sugar-sell/ERP-Epicor/src/custom/Extension/application/Ext/ErpOppQuoteDefaults/"
+        "erp_epicor_opp_quote_defaults.php",
     "BaseErpLayout.php":
         "sugar-sell/ERP-Core/scripts/BaseErpLayout.php",
     "QuotesLayout.php":

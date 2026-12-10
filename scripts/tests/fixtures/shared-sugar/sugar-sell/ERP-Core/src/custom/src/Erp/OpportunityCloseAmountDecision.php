@@ -3,7 +3,7 @@
 namespace Sugarcrm\Sugarcrm\custom\Erp;
 
 /**
- * Decides - and only decides - what an Opportunity's headline amount should become when it is being closed. (decision 140, decision 176)
+ * Decides - and only decides - what an Opportunity's Forecasted Likely should become when it is being closed. (decision 140, decision 176)
  */
 class OpportunityCloseAmountDecision
 {
@@ -15,7 +15,7 @@ class OpportunityCloseAmountDecision
     public const ACTION_SKIP = 'skip';
 
     /**
-     * previous_stage_known: bool, previous_sales_stage: ?string, new_sales_stage: ?string, using_revenue_line_items: bool, submitted_total: int|float|null.
+     * previous_stage_known: bool, previous_sales_stage: ?string, new_sales_stage: ?string, using_revenue_line_items: bool, submitted_total: int|float|null, current_forecasted_likely: mixed.
      * @param array{
      * @return array{action:
      */
@@ -71,9 +71,9 @@ class OpportunityCloseAmountDecision
             );
         }
 
-        $current = $input['current_amount'] ?? null;
+        $current = $input['current_forecasted_likely'] ?? null;
         if (is_numeric($current) && round((float) $current, 2) === $amount) {
-            return self::result(self::ACTION_SKIP, 'amount already equals the submitted total', $amount);
+            return self::result(self::ACTION_SKIP, 'Forecasted Likely already equals the submitted total', $amount);
         }
 
         return self::result(self::ACTION_WRITE, 'closed at the submitted total (decisions 140/176)', $amount);

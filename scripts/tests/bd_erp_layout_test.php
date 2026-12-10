@@ -250,12 +250,6 @@ class BdLineProject {
     public static function copyFromQuotes(): array { throw new \\RuntimeException("no copy expected"); }
 }
 ');
-    file_put_contents("$root/custom/src/BenchDogs/BdQuoteTypeDefault.php", '<?php
-namespace Sugarcrm\\Sugarcrm\\custom\\BenchDogs;
-class BdQuoteTypeDefault {
-    public static function apply($admin): string { throw new \\RuntimeException("no setting expected"); }
-}
-');
     chdir($root);
     set_include_path($root . PATH_SEPARATOR . get_include_path());
     // Sugar's PSR-4 rule for a package class: Sugarcrm\Sugarcrm\custom\ -> custom/src/ (rc100's Kinetic step).
@@ -343,7 +337,7 @@ class BdQuoteTypeDefault {
     $check('T1a every post_install step applied',
         ['kinetic_fields' => 'ok', 'kinetic_labels' => 'ok', 'repair_rebuild' => 'ok', 'accounts_erp_layout' => 'ok',
             'quotes_erp_layout' => 'ok', 'install_history' => 'ok', 'line_project_copy' => 'ok',
-            'opp_quote_type' => 'ok', 'quote_pdf_template' => 'ok'],
+            'quote_pdf_template' => 'ok'],
         $report()['steps'] ?? null);
     $check('T1b the four pickers land on the ERP panel, after Reference, in order (rc117: not the quote-level Project)',
         array_merge(['erp_quote_type', 'erp_quotes_ship_via_name', 'erp_reference'], $PICKERS),

@@ -1,3 +1,14 @@
+# Unreleased — Needs Price Estimate by default is a fragment of ERP-Core's extension, not a stored setting
+
+Create Opportunity & Quote's quote type is now ERP-Core's Sugar extension `erp_opp_quote_defaults`. This package ships
+`custom/Extension/application/Ext/ErpOppQuoteDefaults/bd_opp_quote_defaults.php`, which sets only `quote_type` to
+`advanced_quote` at priority 200 (ERP-Epicor's fragment is 100); Sugar compiles both on install, repair and rebuild,
+and the higher priority wins the key whatever order they merge in. Uninstalling the package removes the fragment, and
+the quote is a Sales Order again. The install no longer writes `erp_integration.opp_quote_type` and the step
+`opp_quote_type` is gone from the install report. A value an earlier install stored is not removed: ERP-Core still
+reads a tenant's stored `opp_quote_type` over the fragments, so an upgraded tenant keeps Needs Price Estimate whichever
+package is upgraded first, and a tenant that chose Sales Order afterwards keeps that. Requires ERP-Epicor 1.2.152 or later.
+
 # 0.9.46-rc135 — the Opportunity stage follows its primary quote's stage, and Priced joins the stage list
 
 rc135 = rc134 + one hook and its class, and one stage (Priced) with its style. No field, column or setting.

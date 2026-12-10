@@ -91,6 +91,8 @@ class SugarBean {
     }
 }
 class Opportunity extends SugarBean {
+    // A stored Opportunity always carries this column (null until valued).
+    public $forecasted_likely = null;
     // Shared ERP-Core owns this mode check.
     public static function usingRevenueLineItems() { return false; }
 }
@@ -175,7 +177,8 @@ class HeadlineValuationOwnerTest(unittest.TestCase):
         result = subprocess.run(
             ["php", "-r", FIXTURE + scenario + r'''
 echo json_encode([
-    'amount' => $opp->amount,
+    // The headline now lives in Forecasted Likely, not Amount.
+    'amount' => $opp->forecasted_likely,
     'saves' => $opp->saves,
     'trace' => $trace,
     'quote_total' => $quote->total,
@@ -202,7 +205,7 @@ echo json_encode([
     def test_nonprimary_quote_does_not_take_headline_ownership(self):
         observed = self.execute(r'''
 $quote->erp_is_primary_quote = false;
-$opp->amount = 99;
+$opp->forecasted_likely = 99;
 $shared->refresh($quote);
 ''')
         self.assertEqual(observed["amount"], 99)
@@ -219,7 +222,7 @@ $shared->refresh($quote);
     def test_closed_lost_opportunity_is_never_revalued(self):
         observed = self.execute(r'''
 $opp->sales_stage = 'Closed Lost';
-$opp->amount = 99;
+$opp->forecasted_likely = 99;
 $shared->refresh($quote);
 ''')
         self.assertEqual(observed["amount"], 99, observed)
