@@ -65,6 +65,7 @@ SUITES = (
     "bd_quote_line_product_column_test.php",
     "bd_expires_date_off_test.php",
     "bd_account_owner_test.php",
+    "bd_opportunity_stage_test.php",
 )
 
 php = shutil.which("php")
@@ -189,6 +190,10 @@ MIN_CHECKS = {
     # floor ~15% under. rc123: 34 (+6: section Q, a quote's top Account Name when no billing account is set, the
     # billing account deciding when both are, and the controls); floor ~15% under.
     "bd_account_owner_test.php": 29,
+    # rc135: 61 checks at 2026-12-03 (the registration, the eight rows and their cascade, both ways, the primary
+    # quote only, closed deals, the order stages, the tenant's probabilities, real stage changes only, no write when
+    # already there, failed reads, the log); floor ~15% under.
+    "bd_opportunity_stage_test.php": 52,
 }
 #: bd_adm_rules_test.php's second run has no ErpQuoteFacts and is meant to be
 #: tiny: an older ERP-Epicor skips the defaults and never fails a save.
@@ -366,6 +371,14 @@ class PhpSuitesTest(unittest.TestCase):
         integration's own save. The create layouts carry the form's half. rc123: a Quote's account is its Billing
         Account, else its top Account Name (account_id)."""
         self.assert_suite_passes("bd_account_owner_test.php")
+
+    def test_bd_opportunity_stage(self):
+        """rc135: when a save changes the stage of an Opportunity's primary quote, the Opportunity moves to the stage
+        the customer's eight-row map gives, forward or back, at the tenant's own probability for it; never a won or
+        lost Opportunity, never for a quote that is not the primary, never for the three stages an order puts a quote
+        in, never on a save that did not change the stage. Against ERP-Core's real closed-stage rule, found by
+        ERP-Core's autoloader."""
+        self.assert_suite_passes("bd_opportunity_stage_test.php", BD_ERP_AUTOLOADER=ERP_AUTOLOADER)
 
     def test_bd_order_line_total(self):
         """rc111: on the ERP order's record view, ERP-Epicor's own ERP Line Total is drawn right after its ERP Misc.

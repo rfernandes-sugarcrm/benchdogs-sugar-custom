@@ -94,6 +94,8 @@ SOURCES = {
         "sugar-sell/ERP-Core/src/custom/src/Erp/ErpQuoteStageRules.php",
     # ERP-Core's amount refresh decides through OpportunityCloseAmountDecision,
     # autoloaded, so it must be pinned or the refresh fails "class not found".
+    # The Bench hook that moves an Opportunity with its primary quote reads its
+    # closed-stage rule (Closed Won, Closed Lost) from the same class.
     "OpportunityCloseAmountDecision.php":
         "sugar-sell/ERP-Core/src/custom/src/Erp/OpportunityCloseAmountDecision.php",
     # Pinned 0.9.42-rc65 so the CORE-side controls run in CI rather than

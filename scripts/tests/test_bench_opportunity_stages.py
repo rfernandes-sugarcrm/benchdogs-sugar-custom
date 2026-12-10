@@ -9,6 +9,7 @@ over the integration's keys, with these labels and probabilities, in this order:
 
     Prospecting                 Qualifying_Designing          10
     Estimating                  Estimating                    20
+    Priced                      Priced                        25   (added 2026-12-03)
     Proposal/Price Quote        Quote Delivered               25
     Negotiation/Revision        Negotiation/Revision          50
     Verbal commit/PO Pending    Verbal commit/PO Pending      75
@@ -25,7 +26,18 @@ like the Quote stage "On Hold" (the same key, ``On Hold``), at 5 so a stalled de
 stays in pipeline reports without inflating them, placed last among the open
 stages so pipeline charts do not show it mid-funnel. Each probability is used by
 one stage only. The nine stages before it keep their keys, labels, order and
-probabilities. Nothing moves an Opportunity to or from it: it is only a choice.
+probabilities. Since rc135 an Opportunity follows its primary quote's stage, and a
+quote put On Hold moves its Opportunity to On Hold (bd_opportunity_stage_test.php).
+
+PRICED (the customer's request, 2026-12-03): an Opportunity follows its primary
+quote's stage, and the quote stage Priced moves it to the Opportunity stage Priced
+(the same key), between Estimating and Quote Delivered, at 25. Both of the
+customer's Sugars already serve it, from an administrator's list or another
+package, at 25 beside Quote Delivered at 30; this package adds it only where it is
+missing, like its other stages, so it cannot vanish when that package changes. Where
+no administrator set Quote Delivered's probability, the package's own 25 for it
+(the ruling of 2026-10-17) and Priced's 25 are the one probability two served
+stages share; each of the customer's Sugars has Quote Delivered at 30.
 
 THE LOAD ORDER, FROM SUGAR'S SOURCE (SugarEnt 25.2.0 and 26.1.0). ERP-Core installs
 its whole-list template with ``install_languages`` as
@@ -43,8 +55,8 @@ PF setting them again moves nothing. Every case runs both orders.
 
 THE STYLES. Opportunities draws sales_stage as a formatted enum, which shows a key
 with no style blank (L-0004). Sugar styles every stock key; this package styles
-its four new ones (Estimating, Negotiation/Revision, Verbal commit/PO Pending,
-On Hold), each only when absent. Sugar's own On Hold style is for quotes
+its five new ones (Estimating, Priced, Negotiation/Revision, Verbal commit/PO
+Pending, On Hold), each only when absent. Sugar's own On Hold style is for quotes
 (quote_stage_dom_style), not sales stages, so On Hold needs this package's.
 
 The cases EXECUTE Sugar's merge in PHP: the pinned ERP-Core template
@@ -56,7 +68,9 @@ WHAT BROKEN LOOKS LIKE, and which case sees it:
   * the fragment named without ``_override``        -> TheServedList (ERP-Core wins)
   * a key, label or probability off the table        -> test_the_served_list_is_exactly_the_table
   * On Hold missing, moved, or not at 5              -> test_on_hold_is_the_last_open_stage_at_5
-  * two stages sharing a probability                 -> test_every_served_probability_is_unique
+  * Priced missing, moved, relabelled or not at 25   -> test_priced_sits_between_estimating_and_quote_delivered_at_25
+  * two stages sharing a probability (but Priced's   -> test_every_served_probability_is_unique
+    25 with the package's own for Quote Delivered)
   * an existing stage changed or moved               -> test_the_stages_before_on_hold_are_unchanged
   * PF's values diverging from PF's own              -> test_partial_fulfillments_values_are_its_own
   * a new key without a style                       -> test_the_new_stages_are_styled
@@ -85,6 +99,7 @@ PF_FRAGMENT = HERE / "fixtures/g268/pf_sales_stage_override.php"
 TABLE = [
     ("Prospecting", "Qualifying_Designing", 10),
     ("Estimating", "Estimating", 20),
+    ("Priced", "Priced", 25),
     ("Proposal/Price Quote", "Quote Delivered", 25),
     ("Negotiation/Revision", "Negotiation/Revision", 50),
     ("Verbal commit/PO Pending", "Verbal commit/PO Pending", 75),
@@ -110,12 +125,18 @@ BEFORE_ON_HOLD = [
 #: The Quote stage key the new Opportunity stage is named after (Sugar's own
 #: quote_stage_dom key, kept by ERP-Core's quote stage template).
 ON_HOLD = "On Hold"
+#: The Quote stage key the Opportunity stage Priced is named after (rc135).
+PRICED = "Priced"
+#: The one probability two served stages share where no administrator set them: Priced's
+#: 25 and the package's own 25 for Quote Delivered (each of the customer's Sugars has 30
+#: for Quote Delivered). Any other shared probability is a defect.
+SHARED_PROBABILITY = (25, {"Priced", "Proposal/Price Quote"})
 #: The keys the integration writes onto an Opportunity, written out by hand: the
 #: Bench connector extension's Closed Won and open-quote stage, ERP-Epicor's Closed
 #: Won, Partial Fulfillment's two release stages.
 WRITTEN_BY_THE_INTEGRATION = {
     "Closed Won", "Proposal/Price Quote", "Prototype Ordered", "Partial Production Ordered"}
-NEW_KEYS = ["Estimating", "Negotiation/Revision", "Verbal commit/PO Pending", "On Hold"]
+NEW_KEYS = ["Estimating", "Priced", "Negotiation/Revision", "Verbal commit/PO Pending", "On Hold"]
 
 HARNESS = r'''<?php
 $problems = [];
@@ -210,20 +231,36 @@ class TheServedList(unittest.TestCase):
                 self.assertEqual(keys[at - 1], "Partial Production Ordered")
                 self.assertEqual(keys[at + 1:], ["Closed Won", "Closed Lost"])
 
-    def test_every_served_probability_is_unique(self):
-        """Sugar maps a stage to a probability, and pipeline reports read a stage
-        back from it: no two served stages may share one."""
+    def test_priced_sits_between_estimating_and_quote_delivered_at_25(self):
+        """Priced, labelled Priced, at 25, right after Estimating and right before
+        Quote Delivered, in every install order."""
         for name, rows in self.served_rows().items():
             with self.subTest(order=name):
-                probabilities = [probability for _, _, probability in rows]
-                self.assertEqual(len(probabilities), len(set(probabilities)), rows)
+                keys = [key for key, _, _ in rows]
+                self.assertIn(PRICED, keys)
+                at = keys.index(PRICED)
+                self.assertEqual(rows[at], (PRICED, "Priced", 25))
+                self.assertEqual((keys[at - 1], keys[at + 1]), ("Estimating", "Proposal/Price Quote"))
+
+    def test_every_served_probability_is_unique(self):
+        """Sugar maps a stage to a probability: no two served stages share one,
+        but for Priced's 25 and the package's own 25 for Quote Delivered (see
+        PRICED in the module docstring)."""
+        shared, pair = SHARED_PROBABILITY
+        for name, rows in self.served_rows().items():
+            with self.subTest(order=name):
+                by_probability: dict[int, set[str]] = {}
+                for key, _, probability in rows:
+                    by_probability.setdefault(probability, set()).add(key)
+                self.assertEqual({p: keys for p, keys in by_probability.items() if len(keys) > 1},
+                                 {shared: pair}, rows)
 
     def test_the_stages_before_on_hold_are_unchanged(self):
-        """Taking On Hold out leaves exactly the earlier list: no key, label,
-        probability or position of an existing stage changed."""
+        """Taking On Hold and Priced out leaves exactly the earlier list: no key,
+        label, probability or position of an existing stage changed."""
         for name, rows in self.served_rows().items():
             with self.subTest(order=name):
-                self.assertEqual([row for row in rows if row[0] != ON_HOLD], BEFORE_ON_HOLD)
+                self.assertEqual([row for row in rows if row[0] not in (ON_HOLD, PRICED)], BEFORE_ON_HOLD)
 
     def test_the_fragment_follows_erp_cores_template_in_every_order(self):
         for name, order in self.orders().items():
