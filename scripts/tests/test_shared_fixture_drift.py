@@ -85,14 +85,14 @@ class PinnedFixtureManifestTest(unittest.TestCase):
         namespace Sugarcrm\\Sugarcrm\\custom\\Erp and class <Class>: the
         PSR-4 pair the autoloader resolves."""
         self.assertEqual(NAMESPACED, [
-            "ErpAccountCountryGuard.php", "ErpConnectorSession.php", "ErpLineRole.php",
-            "ErpQuoteFacts.php", "ErpQuoteStageRules.php",
-            "QuoteOpportunityAmount.php", "QuotePrimaryQuoteSoleEnforcer.php"])
+            "ErpAccountCountryGuard.php", "ErpAccountFacts.php", "ErpConnectorSession.php", "ErpLineRole.php",
+            "ErpOppQuoteDefaults.php", "ErpQuoteFacts.php", "ErpQuoteStageRules.php",
+            "OpportunityCloseAmountDecision.php", "QuoteOpportunityAmount.php", "QuotePrimaryQuoteSoleEnforcer.php"])
         for name in NAMESPACED:
             with self.subTest(file=name):
                 text = shared_sugar.pinned_path(name).read_text()
                 self.assertIn("\nnamespace Sugarcrm\\Sugarcrm\\custom\\Erp;\n", text)
-                self.assertRegex(text, r"\nclass " + re.escape(name[:-4]) + r"\n")
+                self.assertRegex(text, r"\n(?:final |abstract )?class " + re.escape(name[:-4]) + r"\b")
 
     @unittest.skipUnless(shutil.which("php"), "requires a PHP CLI")
     def test_the_pinned_autoloader_finds_each_pinned_class_and_only_the_pin(self):

@@ -150,7 +150,12 @@ def _candidate_roots():
 #: broken the thing it was protecting. Read from the pin under
 #: fixtures/shared-sugar so it runs in CI too (the sibling repo is private);
 #: test_shared_fixture_drift.py fails the moment the pin and core diverge.
+#: Newer erp-integration-sugar moves createOppQuote from ERP-Epicor's action API
+#: into ERP-Core's ErpCreateOppQuoteApi, so the control reads whichever of the
+#: two carries it.
 EPICOR_ACTIONS = shared_sugar.resolve("AccountsErpActionsApi.php")
+if "createOppQuote" not in EPICOR_ACTIONS.read_text():
+    EPICOR_ACTIONS = shared_sugar.resolve("ErpCreateOppQuoteApi.php")
 
 
 def _strip_php_comments(path: Path) -> str:

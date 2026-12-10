@@ -1,22 +1,25 @@
 <?php
 
 /**
- * A quote made on the Account by ERP-Epicor's "Create Opportunity & Quote" button, on an ADM account. rc110 gave it the
- * account's newest quote's Project; since rc117 the Project is each quote line's own, so the quote gets no quote-level
- * Project (section P), and it starts with Needs Price Estimate on: this package's install sets ERP-Epicor's own
- * per-tenant default once, and ERP-Epicor's real button reads it (section N). The create form and every later save keep
+ * A quote made on the Account by the "Create Opportunity & Quote" button (ERP-Core's ErpCreateOppQuoteApi), on an ADM
+ * account. rc110 gave it the account's newest quote's Project; since rc117 the Project is each quote line's own, so the
+ * quote gets no quote-level Project (section P), and it starts with Needs Price Estimate on: this package ships a
+ * fragment of ERP-Core's erp_opp_quote_defaults extension that sets quote_type (the one value it changes), and the
+ * button reads the merged result (section N). The create form and every later save keep
  * what the seller sends. rc121: the button's Opportunity and Quote are the account owner's, not the presser's, through
  * this package's before_save on both modules (section O); the quote PDF's Sales Person is the quote's owner.
  *
  * Run:  BD_ERP_AUTOLOADER=<ERP-Core/tests/support/sugar_autoloader.php> \
- *       BD_ACCOUNT_ACTIONS=<ERP-Epicor/src/custom/clients/base/api/AccountsErpActionsApi.php> \
+ *       BD_CREATE_OPP_QUOTE_API=<ERP-Core/src/custom/modules/Accounts/clients/base/api/ErpCreateOppQuoteApi.php> \
+ *       BD_EPICOR_FRAGMENT=<ERP-Epicor/src/custom/Extension/application/Ext/ErpOppQuoteDefaults/erp_epicor_opp_quote_defaults.php> \
  *       php scripts/tests/bd_button_quote_project_test.php
  *       (scripts/tests/test_php_suites.py runs it with the sibling checkout's files, else the pins under
- *       fixtures/shared-sugar/)
+ *       fixtures/shared-sugar/; the ERP-Core autoloader's directory also holds support/sugar_extension_stub.php)
  * Exit: 0 all passed, 1 one or more failed.
  *
- * What runs for real: the button's server half, ERP-Epicor's AccountsErpActionsApi::createOppQuote(), with
- * ERP-Epicor's ErpQuoteFacts; this package's shipped Quotes before_save registration and its BdAdmRules.
+ * What runs for real: the button's server half, ERP-Core's ErpCreateOppQuoteApi::createOppQuote() with its
+ * ErpOppQuoteDefaults, over the fragments ERP-Epicor and this package ship, compiled the way Sugar compiles them;
+ * this package's shipped Quotes before_save registration and its BdAdmRules.
  *
  * What is faked is Sugar itself, in the order SugarEnt 26.1.0 has it:
  *   - SugarBean::save(): a bean with no id is a create (isUpdate(), data/SugarBean.php:1849), gets its id with
@@ -38,20 +41,17 @@ namespace {
     use Sugarcrm\Sugarcrm\custom\BenchDogs\BdAdmRules;
 
     $erpAutoloader = (string) getenv('BD_ERP_AUTOLOADER');
-    $accountActions = (string) getenv('BD_ACCOUNT_ACTIONS');
-    if ($erpAutoloader === '' || $accountActions === '' || !is_file($accountActions)) {
-        fwrite(STDERR, "set BD_ERP_AUTOLOADER and BD_ACCOUNT_ACTIONS (ERP-Epicor 1.2.x)\n");
+    $createOppQuoteApi = (string) getenv('BD_CREATE_OPP_QUOTE_API');
+    $epicorFragment = (string) getenv('BD_EPICOR_FRAGMENT');
+    if ($erpAutoloader === '' || !is_file($createOppQuoteApi) || !is_file($epicorFragment)) {
+        fwrite(STDERR, "set BD_ERP_AUTOLOADER, BD_CREATE_OPP_QUOTE_API and BD_EPICOR_FRAGMENT (ERP-Epicor 1.2.152+)\n");
         exit(2);
     }
-    // ERP-Core's stand-in for SugarAutoLoader: ErpQuoteFacts is found the way Sugar finds it.
+    // ERP-Core's stand-ins for SugarAutoLoader (class loading, and loadExtension() for the compiled fragments).
     require $erpAutoloader;
+    require dirname($erpAutoloader) . '/sugar_extension_stub.php';
 
     class SugarApi
-    {
-    }
-
-    // The button's own base class does nothing createOppQuote() uses.
-    class BaseErpActionsApi extends SugarApi
     {
     }
 
@@ -404,10 +404,17 @@ namespace {
     $pkg = realpath(__DIR__ . '/../../sugar-sell/BenchDogs-Ext');
     chdir($pkg);
     require 'custom/src/BenchDogs/BdAdmRules.php';
-    if (is_file('custom/src/BenchDogs/BdQuoteTypeDefault.php')) {
-        require 'custom/src/BenchDogs/BdQuoteTypeDefault.php';
-    }
-    require $accountActions;
+    require $createOppQuoteApi;
+    // This package's own fragment, as shipped: it is what Module Loader copies and Sugar compiles beside ERP-Epicor's.
+    $bdFragments = glob('custom/Extension/application/Ext/ErpOppQuoteDefaults/*.php');
+    // What Sugar compiles into custom/application/Ext/ErpOppQuoteDefaults/erp_opp_quote_defaults.ext.php for the
+    // fragments given, in the order given; the order is Sugar's file modification time, so a test sets both.
+    $compileDefaults = function (array $fragments) {
+        erp_test_compile_extension(\Sugarcrm\Sugarcrm\custom\Erp\ErpOppQuoteDefaults::EXTENSION, $fragments);
+        \Sugarcrm\Sugarcrm\custom\Erp\ErpOppQuoteDefaults::reload();
+    };
+    // ERP-Epicor alone, as an instance without this package.
+    $compileDefaults([$epicorFragment]);
 
     $hook_array = [];
     include 'custom/Extension/modules/Quotes/Ext/LogicHooks/bd_adm_quote_defaults.php';
@@ -488,7 +495,7 @@ namespace {
         // A REST request runs as its user: Sugar's $current_user is the API user.
         $GLOBALS['current_user'] = $api->user;
 
-        return (new AccountsErpActionsApi())->createOppQuote($api, ['module' => 'Accounts', 'record' => $accountId]);
+        return (new ErpCreateOppQuoteApi())->createOppQuote($api, ['module' => 'Accounts', 'record' => $accountId]);
     };
     $stored = fn(string $id, string $field) => BdTestSugar::$records['Quotes'][$id][$field] ?? null;
     // The create form's request: ModuleApi::createBean() gives the id first, then only the fields it carries.
@@ -577,35 +584,70 @@ namespace {
     $check('F3 none of the three reads the account\'s quotes for a Project', 0, count($projectReads()));
 
     // ── N. Needs Price Estimate on by default (rc117) ───────────────────────
-    // The install sets ERP-Epicor's per-tenant default once; ERP-Epicor's real button reads it on every click.
+    // This package ships a fragment of ERP-Core's erp_opp_quote_defaults extension; the button reads the merge.
+    $loadFragment = function (string $file): array {
+        $erp_opp_quote_defaults = [];
+        include $file;
+
+        return $erp_opp_quote_defaults[0] ?? [];
+    };
+    $bdFragment = count($bdFragments) === 1 ? $loadFragment($bdFragments[0]) : [];
+    $epicorFragmentValues = $loadFragment($epicorFragment);
     $world();
+    $compileDefaults([$epicorFragment]);
     $before = (string) ($press('acct-adm')['quote_id'] ?? '');
-    $check('N1 control: with no default set (rc116), the button\'s quote is a Sales Order (ERP-Epicor\'s own default)',
-        'sales_order', $stored($before, 'erp_quote_type'));
-    $class = 'Sugarcrm\\Sugarcrm\\custom\\BenchDogs\\BdQuoteTypeDefault';
-    $applied = class_exists($class) ? $class::apply(new BdTestAdmin()) : 'no BdQuoteTypeDefault';
-    $check('N2 the install step writes exactly one setting: ERP-Epicor\'s erp_integration.opp_quote_type = '
-        . 'advanced_quote, platform base (what its config read sees)',
-        [['erp_integration', 'opp_quote_type', 'advanced_quote', 'base']], BdTestAdmin::$writes);
+    $check('N1 control: with ERP-Epicor\'s fragment alone (an instance without this package), the button\'s quote is a '
+        . 'Sales Order', 'sales_order', $stored($before, 'erp_quote_type'));
+    $check('N2 this package ships exactly one fragment, and it sets the quote type and nothing else (every other value '
+        . 'stays ERP-Epicor\'s)', [1, ['advanced_quote'], 'benchdogs'],
+        [count($bdFragments), array_values(array_diff(array_keys($bdFragment), ['source', 'priority', 'quote_type'])) === []
+            ? [$bdFragment['quote_type'] ?? null] : array_keys($bdFragment), $bdFragment['source'] ?? null]);
+    $compileDefaults([$epicorFragment, ...$bdFragments]);
     $after = (string) ($press('acct-adm')['quote_id'] ?? '');
-    $check('N3 the button\'s next quote starts with Needs Price Estimate on (erp_quote_type advanced_quote), still '
-        . 'with no quote-level Project', ['advanced_quote', null],
-        [$stored($after, 'erp_quote_type'), $stored($after, 'bd_project_id')]);
-    $check('N4 the step says what it did', 'set to advanced_quote (was unset)', $applied);
-    $again = class_exists($class) ? $class::apply(new BdTestAdmin()) : '';
-    $check('N5 run again (it already is): nothing written', [1, 'kept: already advanced_quote'],
-        [count(BdTestAdmin::$writes), $again]);
-    BdTestAdmin::$config['erp_integration']['opp_quote_type'] = 'sales_order';
+    $check('N3 with both fragments compiled (this package installed after ERP-Epicor), the button\'s next quote starts '
+        . 'with Needs Price Estimate on (erp_quote_type advanced_quote), still with no quote-level Project',
+        ['advanced_quote', null], [$stored($after, 'erp_quote_type'), $stored($after, 'bd_project_id')]);
+    $compileDefaults([...$bdFragments, $epicorFragment]);
+    $reordered = (string) ($press('acct-adm')['quote_id'] ?? '');
+    $check('N4 Sugar merges fragments by file modification time, not by name: the other merge order gives the same '
+        . 'answer', 'advanced_quote', $stored($reordered, 'erp_quote_type'));
+    $lines = BdTestSugar::$records['Products'] ?? [];
+    $check('N5 only the quote type changed: ERP-Epicor\'s other values stand (no placeholder line, its part number '
+        . 'and stamp unchanged)', [0, 'ETO-PENDING', ['erp_estimation_placeholder' => true], false],
+        [count($lines), \Sugarcrm\Sugarcrm\custom\Erp\ErpOppQuoteDefaults::placeholderPart(),
+            \Sugarcrm\Sugarcrm\custom\Erp\ErpOppQuoteDefaults::placeholderLineFlags(),
+            \Sugarcrm\Sugarcrm\custom\Erp\ErpOppQuoteDefaults::seedPlaceholder()]);
+    $compileDefaults([$epicorFragment]);
     $chosen = (string) ($press('acct-adm')['quote_id'] ?? '');
-    $check('N6 an administrator who sets it back to Sales Order gets Sales Order quotes (the install sets it once, '
-        . 'it never pins it)', 'sales_order', $stored($chosen, 'erp_quote_type'));
-    $check('N7 the setting is ERP-Epicor\'s own: the same category and key as AccountsErpActionsApi\'s constants',
-        [AccountsErpActionsApi::CONFIG_CATEGORY, AccountsErpActionsApi::CFG_QUOTE_TYPE],
-        class_exists($class) ? [constant($class . '::CATEGORY'), constant($class . '::KEY')] : []);
+    $check('N6 after this package is uninstalled (its fragment gone, ERP-Epicor\'s remains) the quote is a Sales Order '
+        . 'again: nothing is left behind in a setting', 'sales_order', $stored($chosen, 'erp_quote_type'));
+    $check('N7 its priority is above ERP-Epicor\'s, which is what decides the winner', true,
+        ($bdFragment['priority'] ?? 0) > ($epicorFragmentValues['priority'] ?? PHP_INT_MAX));
     $check('N8 and the value is a key of the quote type list the button checks it against (ERP-Core\'s '
         . 'erp_quote_type_list: sales_order, advanced_quote "Needs Price Estimate")', true,
-        class_exists($class) && array_key_exists(constant($class . '::NEEDS_PRICE_ESTIMATE'),
-            $GLOBALS['app_list_strings']['erp_quote_type_list']));
+        array_key_exists($bdFragment['quote_type'] ?? '', $GLOBALS['app_list_strings']['erp_quote_type_list']));
+    // The upgrade order: a Bench Dogs install made before the fragment stored erp_integration.opp_quote_type once, and
+    // ERP-Core still reads a tenant's stored value over the fragments.
+    $world();
+    BdTestAdmin::$config['erp_integration']['opp_quote_type'] = 'advanced_quote';
+    $compileDefaults([$epicorFragment]);
+    $older = (string) ($press('acct-adm')['quote_id'] ?? '');
+    $check('N9 an earlier Bench Dogs install stored opp_quote_type advanced_quote: with ERP-Epicor\'s fragment alone '
+        . '(ERP-Core upgraded, this package not yet) the quote is still Needs Price Estimate', 'advanced_quote',
+        $stored($older, 'erp_quote_type'));
+    $world();
+    BdTestAdmin::$config['erp_integration']['opp_quote_type'] = 'advanced_quote';
+    $compileDefaults([$epicorFragment, ...$bdFragments]);
+    $both = (string) ($press('acct-adm')['quote_id'] ?? '');
+    $check('N10 that stored value and this package\'s fragment agree: Needs Price Estimate', 'advanced_quote',
+        $stored($both, 'erp_quote_type'));
+    $world();
+    BdTestAdmin::$config['erp_integration']['opp_quote_type'] = 'sales_order';
+    $chosenStored = (string) ($press('acct-adm')['quote_id'] ?? '');
+    $check('N11 a tenant that chose Sales Order after installing keeps it over the fragment', 'sales_order',
+        $stored($chosenStored, 'erp_quote_type'));
+    $world();
+    $compileDefaults([$epicorFragment, ...$bdFragments]);
 
     // ── O. rc121: the button's Opportunity and Quote are the account owner's ─
     $owned = function (string $owner) use ($world) {

@@ -338,13 +338,20 @@ class PhpSuitesTest(unittest.TestCase):
         self.assert_suite_passes("bd_cost_capacity_section_test.php")
 
     def test_bd_button_quote_project(self):
-        """The quote ERP-Epicor's Create Opportunity & Quote button makes on an ADM account, through ERP-Epicor's real
+        """The quote the Create Opportunity & Quote button makes on an ADM account, through ERP-Core's real
         createOppQuote() and this package's shipped before_save registration: since rc117 it gets no quote-level
-        Project (the Project is each line's own) and starts with Needs Price Estimate on once the install has set
-        ERP-Epicor's own default; an administrator's later choice stands."""
+        Project (the Project is each line's own) and starts with Needs Price Estimate on through this package's
+        fragment of ERP-Core's erp_opp_quote_defaults extension, which wins the quote type over ERP-Epicor's whatever
+        order Sugar merges them in; uninstalled, the quote is a Sales Order again."""
+        # The test requires the stub beside the autoloader and the autoloader finds ErpOppQuoteDefaults relative to
+        # itself, so all four must come from ONE tree: a sibling checkout that predates the endpoint (no stub) would
+        # otherwise mix its autoloader with pinned files. Fall back to the whole pin in that case.
+        pin = not shared_sugar.sibling_path("sugar_extension_stub.php").is_file()
+        pick = shared_sugar.pinned_path if pin else shared_sugar.resolve
         self.assert_suite_passes(
-            "bd_button_quote_project_test.php", BD_ERP_AUTOLOADER=ERP_AUTOLOADER,
-            BD_ACCOUNT_ACTIONS=str(shared_sugar.resolve("AccountsErpActionsApi.php")))
+            "bd_button_quote_project_test.php", BD_ERP_AUTOLOADER=str(pick("sugar_autoloader.php")),
+            BD_CREATE_OPP_QUOTE_API=str(pick("ErpCreateOppQuoteApi.php")),
+            BD_EPICOR_FRAGMENT=str(pick("erp_epicor_opp_quote_defaults.php")))
 
     def test_bd_expires_date_off(self):
         """rc121: Expires Date off every quote view this package overlays (record, record dashlet, list preview, list),

@@ -136,23 +136,6 @@ try {
     $bdStepReport['line_project_copy'] = 'FAILED: ' . get_class($e) . ': ' . $e->getMessage();
 }
 
-// Create Opportunity & Quote makes its quote with Needs Price Estimate on, set once per tenant.
-try {
-    if ($bdFirstLineProjectInstall === null) {
-        $bdStepReport['opp_quote_type'] = 'NOT RUN: the install history was not read';
-    } elseif (!class_exists('Sugarcrm\\Sugarcrm\\custom\\BenchDogs\\BdQuoteTypeDefault')) {
-        $bdStepReport['opp_quote_type'] = 'MISSING: class BdQuoteTypeDefault';
-    } else {
-        $GLOBALS['log']->fatal('BenchDogs-Ext: Create Opportunity & Quote type: ' . ($bdFirstLineProjectInstall
-            ? \Sugarcrm\Sugarcrm\custom\BenchDogs\BdQuoteTypeDefault::apply(BeanFactory::newBean('Administration'))
-            : 'not due (set with an earlier install)'));
-        $bdStepReport['opp_quote_type'] = 'ok';
-    }
-} catch (Throwable $e) {
-    $GLOBALS['log']->fatal('BenchDogs-Ext: Create Opportunity & Quote type not set: ' . $e->getMessage());
-    $bdStepReport['opp_quote_type'] = 'FAILED: ' . get_class($e) . ': ' . $e->getMessage();
-}
-
 // The customer's quote layout as a PDF Manager template on Quotes: created, or brought to this release's body.
 try {
     if (!class_exists('Sugarcrm\\Sugarcrm\\custom\\BenchDogs\\BdQuotePdf')) {

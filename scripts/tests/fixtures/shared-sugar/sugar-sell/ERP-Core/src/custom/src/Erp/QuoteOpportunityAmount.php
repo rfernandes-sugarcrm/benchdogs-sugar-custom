@@ -9,9 +9,12 @@ use SugarBean;
 use SugarCurrency;
 use SugarQuery;
 
-/** Shared owner of the primary Quote's Opportunity headline amount. */
+/** Shared owner of the primary Quote's figure on its Opportunity: Forecasted Likely, which Likely is calculated from. */
 class QuoteOpportunityAmount
 {
+    /** How the sentence opened while the quote's figure was written to Likely itself. */
+    private const EARLIER_SOURCE_PREFIX = 'Amount from ';
+
     public function refresh($bean, $event = '', $arguments = array()): void
     {
         if (!($bean instanceof SugarBean) || empty($bean->id)) {
@@ -128,14 +131,14 @@ class QuoteOpportunityAmount
             : 'The primary quote flag was cleared, so this forecast has no source.';
 
         // Idempotent: already unvalued for the same reason writes nothing. (G167)
-        $already = $opportunity->amount === null || $opportunity->amount === '';
+        $already = $opportunity->forecasted_likely === null || $opportunity->forecasted_likely === '';
         if ($already && (string) ($opportunity->erp_amount_unvalued ?? '') === $reason
             && (string) ($opportunity->erp_amount_source ?? '') === ''
         ) {
             return;
         }
 
-        $opportunity->amount = null;
+        $opportunity->forecasted_likely = null;
         $opportunity->erp_amount_unvalued = $reason;
         // G167 I4 — the two fields are mutually exclusive by construction.
         $opportunity->erp_amount_source = '';
@@ -171,8 +174,13 @@ class QuoteOpportunityAmount
             return;
         }
         $opportunity = BeanFactory::retrieveBean('Opportunities', reset($ids), array('use_cache' => false));
-        if (!$opportunity || !empty($opportunity->deleted)
-            || in_array($opportunity->sales_stage ?? '', ['Closed Won', 'Closed Lost'], true)) {
+        if (!$opportunity || !empty($opportunity->deleted)) {
+            return;
+        }
+        // A closed Opportunity keeps its figure. One created or closed before any figure reached it has none to keep,
+        // so it takes its primary quote's as an open one does.
+        $closed = OpportunityCloseAmountDecision::isTerminal($opportunity->sales_stage ?? '');
+        if ($closed && !self::holdsNoFigure($opportunity->forecasted_likely ?? null)) {
             return;
         }
 
@@ -190,29 +198,35 @@ class QuoteOpportunityAmount
             throw new \UnexpectedValueException('Non-finite Opportunity contribution');
         }
         $amount = round($amount, 2);
+        // A closed Opportunity is saved only to receive a figure, never for a 0.
+        if ($closed && $amount === 0.0) {
+            return;
+        }
 
         // G167 I4 — "a change of primary leaves a reason: which quote the amount came from, and the trigger".
         $label = $this->sourceLabel($quote, $stored);
         $trigger = QuotePrimaryQuoteSoleEnforcer::triggerFor((string) $quote->id);
 
         // The early return now weighs both facts, and that is I4's anti-coincidence clause, not a tidy-up. (G167, G199, 🔒 1428)
-        $unvalued = ($opportunity->amount === null || $opportunity->amount === '');
-        $amountSame = !$unvalued && ((float) $opportunity->amount === $amount);
+        $unvalued = ($opportunity->forecasted_likely === null || $opportunity->forecasted_likely === '');
+        $amountSame = !$unvalued && ((float) $opportunity->forecasted_likely === $amount);
         $current = (string) ($opportunity->erp_amount_source ?? '');
-        // No figure from a quote yet: no amount or a zero (what a new Opportunity is created with; an empty amount
-        // casts to zero too), or no recorded source.
-        $firstFigure = (float) $opportunity->amount === 0.0 || $current === '';
+        // No figure from a quote yet: no Forecasted Likely or a zero (what a new Opportunity is created with; an empty
+        // one casts to zero too), or no recorded source.
+        $firstFigure = (float) $opportunity->forecasted_likely === 0.0 || $current === '';
         $source = self::sourceSentence($label, $trigger, $firstFigure);
         if ($amountSame && $current === $source) {
             // Genuinely nothing to say.
             return;
         }
-        // Same amount, same quote named, and the flag did not move in this request: the stored reason is still the true one.
-        if ($amountSame && $trigger === '' && strpos($current, self::sourcePrefix($label)) === 0) {
+        // Same figure, same quote named, and the flag did not move in this request: the stored reason is still the true
+        // one, including one written before the figure moved to Forecasted Likely.
+        if ($amountSame && $trigger === '' && (strpos($current, self::sourcePrefix($label)) === 0
+            || strpos($current, self::EARLIER_SOURCE_PREFIX . $label . '; ') === 0)) {
             return;
         }
 
-        $opportunity->amount = $amount;
+        $opportunity->forecasted_likely = $amount;
         // A real figure clears the unvalued marker: leaving it would say "no source" beside a number that now has one.
         $opportunity->erp_amount_unvalued = '';
         $opportunity->erp_amount_source = $source;
@@ -220,6 +234,16 @@ class QuoteOpportunityAmount
         $GLOBALS['log']->info('QuoteOpportunityAmount: refreshed opportunity '
             . $opportunity->id . ' from primary quote ' . $quote->id
             . ' - ' . $source);
+    }
+
+    /** Forecasted Likely holds no figure yet: empty, or 0 (what a new Opportunity is created with). Anything else is kept. */
+    public static function holdsNoFigure($forecastedLikely): bool
+    {
+        if ($forecastedLikely === null || $forecastedLikely === '') {
+            return true;
+        }
+
+        return is_numeric($forecastedLikely) && (float) $forecastedLikely === 0.0;
     }
 
     /**
@@ -251,7 +275,7 @@ class QuoteOpportunityAmount
     /** The part of the sentence that names the quote; the reason follows it. */
     private static function sourcePrefix(string $label): string
     {
-        return 'Amount from ' . $label . '; ';
+        return 'Forecasted Likely from ' . $label . '; ';
     }
 
     /** The quote, as the sentence names it: its Sugar number, its Epicor number and its name. */

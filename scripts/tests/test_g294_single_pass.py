@@ -267,11 +267,10 @@ HELPER_FILES = {
     "custom/src/BenchDogs/BdStudioFields.php": "BdStudioFields",
     # rc112: the quote PDF template step; its record writes are bd_quote_pdf_test.php's.
     "custom/src/BenchDogs/BdQuotePdf.php": "BdQuotePdf",
-    # rc117: the install history read and the two one-time steps it decides (their rules are tested elsewhere:
-    # bd_line_project_test.php, test_post_install_step_report.py, bd_button_quote_project_test.php).
+    # rc117: the install history read and the one-time step it decides (its rules are tested elsewhere:
+    # bd_line_project_test.php, test_post_install_step_report.py).
     "custom/src/BenchDogs/BdInstallHistory.php": "BdInstallHistory",
     "custom/src/BenchDogs/BdLineProject.php": "BdLineProject",
-    "custom/src/BenchDogs/BdQuoteTypeDefault.php": "BdQuoteTypeDefault",
 }
 HELPER_METHODS = ("write", "writeCustomerGroupField", "remove", "place")
 
@@ -298,10 +297,6 @@ def helper_source(cls: str) -> str:
                 " public static function copyFromQuotes(): array { \\bd_helper_called('BdLineProject::copyFromQuotes');"
                 " return ['quotes' => 0, 'lines' => 0, 'filled' => 0, 'kept' => 0, 'failed' => 0, 'named' => []]; }"
                 " public static function summary(array $r): string { return 'nothing to copy'; } }")
-    if cls == "BdQuoteTypeDefault":
-        return ("<?php namespace Sugarcrm\\Sugarcrm\\custom\\BenchDogs; class BdQuoteTypeDefault {"
-                " public static function apply($admin): string { \\bd_helper_called('BdQuoteTypeDefault::apply');"
-                " return 'set'; } }")
     if cls == "ErpLayoutExtraFields":
         return ("<?php class ErpLayoutExtraFields { public static function sync($m) {"
                 " bd_helper_called('ErpLayoutExtraFields::sync(' . $m . ')');"
